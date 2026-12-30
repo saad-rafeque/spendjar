@@ -168,14 +168,27 @@ class _ExpenseFormState extends State<ExpenseForm> {
     if (t != null) setState(() => _time = t);
   }
 
+  /// Long amounts shrink so every digit stays visible.
+  double _fitAmount(TextStyle style) {
+    double width(String t, TextStyle s) {
+      final painter = TextPainter(text: TextSpan(text: t, style: s), textDirection: TextDirection.ltr, textScaler: MediaQuery.textScalerOf(context))..layout();
+      final w = painter.width;
+      painter.dispose();
+      return w;
+    }
+
+    final symbol = width(AppScope.read(context).settings.currency.symbol, context.text.headlineSmall!);
+    // The page, less its gutters, the gap and the cursor.
+    final room = MediaQuery.sizeOf(context).width - 2 * gutter - symbol - 8 - 8;
+    return style.fontSize! * math.min(1, room / math.max(1, width(_amount.text, style)));
+  }
+
   @override
   Widget build(BuildContext context) {
     final app = AppScope.of(context);
     final p = context.palette;
     final today = dayOf(DateTime.now());
-    // Long amounts shrink so every digit stays visible.
-    final roomFor = 9 / MediaQuery.textScalerOf(context).scale(1);
-    final double amountSize = 46.0 * math.min(1.0, roomFor / math.max(1, _amount.text.length)).toDouble();
+    final amountStyle = context.text.displaySmall!.copyWith(fontSize: 46);
     final yesterday = addDays(today, -1);
     final suggestions = _editing ? const <(String, String)>[] : _suggestions(app);
 
@@ -216,7 +229,7 @@ class _ExpenseFormState extends State<ExpenseForm> {
                           textAlign: TextAlign.center,
                           keyboardType: const TextInputType.numberWithOptions(decimal: true),
                           inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))],
-                          style: context.text.displaySmall!.copyWith(fontSize: amountSize),
+                          style: amountStyle.copyWith(fontSize: _fitAmount(amountStyle)),
                           cursorColor: p.accentText,
                           onChanged: (_) => setState(() => _amountError = null),
                           decoration: InputDecoration(

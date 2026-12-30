@@ -257,11 +257,13 @@ class CategorySplit extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final top = totals.take(3).toList();
+    // Shares that round to 0% say nothing here.
+    bool shows(double share) => (share * 100).round() > 0;
+    final top = totals.take(3).where((c) => shows(c.share)).toList();
     final rest = 1 - top.fold<double>(0, (s, c) => s + c.share);
     final parts = [
       for (final c in top) (categoryOf(c.categoryId).name, c.share, Color(categoryOf(c.categoryId).color)),
-      if (totals.length > 3) ('Rest', rest, p.textFaint.withValues(alpha: 0.45)),
+      if (shows(rest)) ('Rest', rest, p.textFaint.withValues(alpha: 0.45)),
     ];
     return Semantics(
       label: parts.map((x) => '${x.$1} ${(x.$2 * 100).round()}%').join(', '),
