@@ -1,5 +1,6 @@
-import 'package:flutter/foundation.dart' show SynchronousFuture;
+import 'package:flutter/foundation.dart' show LicenseEntryWithLineBreaks, LicenseRegistry, SynchronousFuture;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show rootBundle;
 
 import 'core/brand.dart';
 import 'core/theme.dart';
@@ -12,6 +13,10 @@ import 'ui/shell.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  LicenseRegistry.addLicense(() async* {
+    yield LicenseEntryWithLineBreaks([appName], await rootBundle.loadString('LICENSE'));
+    yield LicenseEntryWithLineBreaks(['Inter'], await rootBundle.loadString('assets/fonts/OFL.txt'));
+  });
   await Native.init();
   final state = await AppState.load();
   state.sync(); // widget may still hold data from before an update

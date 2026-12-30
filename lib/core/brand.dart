@@ -2,3 +2,6 @@
 /// in android/app/src/main/res/values/strings.xml and CFBundleDisplayName in
 /// ios/Runner/Info.plist.
 const appName = 'SpendJar';
+
+/// Shown in Settings, under About.
+const credits = 'By Saad, with Abdul Wahab as collaborator. Based on LifeSync by Abdul Wahab.';

@@ -200,6 +200,15 @@ class SettingsScreen extends StatelessWidget {
             onTap: Platform.isAndroid ? () => _checkUpdate(context) : null,
           ),
         ),
+        _Row(
+          icon: LucideIcons.scale,
+          title: 'Licenses',
+          onTap: () => showLicensePage(context: context, applicationName: appName, applicationVersion: Native.version, applicationLegalese: credits),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(gutter, 8, gutter, 0),
+          child: Text(credits, style: context.text.bodySmall),
+        ),
       ],
     );
   }

@@ -147,3 +147,10 @@ git tag v1.0.0 && git push origin main v1.0.0
 ## Version
 
 `1.0.0+1` (see `pubspec.yaml`). The package is private (`publish_to: none`).
+
+## Credits and license
+
+- [Saad](https://github.com/saad-rafeque)
+- [Abdul Wahab](https://github.com/Abdulwahab30), collaborator and author of [LifeSync 2.0](https://github.com/Abdulwahab30/LifeSync-2.0), which this app is based on
+
+[MIT License](LICENSE). See also [NOTICE.md](NOTICE.md) and [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
