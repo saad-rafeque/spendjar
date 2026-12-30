@@ -11,9 +11,6 @@ bool stillMotion(BuildContext context) => MediaQuery.disableAnimationsOf(context
 /// Fast start, soft landing.
 const swift = Cubic(0.16, 1, 0.3, 1);
 
-/// Lands slightly past the target and settles back.
-const springy = Cubic(0.34, 1.45, 0.64, 1);
-
 /// Runs [builder] from 0 to 1 once, when first visible.
 class Entrance extends StatelessWidget {
   const Entrance({super.key, required this.builder, this.duration = const Duration(milliseconds: 700), this.curve = Curves.linear, this.child});
@@ -41,24 +38,24 @@ class Rise extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final wait = math.min(order, 8) * 45;
-    final total = 420 + wait;
+    final wait = math.min(order, 8) * 30;
+    final total = 320 + wait;
     return Entrance(
       duration: Duration(milliseconds: total),
       curve: Interval(wait / total, 1, curve: swift),
       child: child,
       builder: (_, t, child) => Opacity(
         opacity: t.clamp(0, 1),
-        child: Transform.translate(offset: Offset(0, 26 * (1 - t)), child: child),
+        child: Transform.translate(offset: Offset(0, 12 * (1 - t)), child: child),
       ),
     );
   }
 }
 
-/// Makes a tappable widget give way under the finger and spring back.
+/// Makes a tappable widget give way slightly under the finger.
 /// The child keeps handling its own taps.
 class Squish extends StatefulWidget {
-  const Squish({super.key, required this.child, this.scale = 0.95});
+  const Squish({super.key, required this.child, this.scale = 0.98});
   final Widget child;
   final double scale;
 
@@ -79,8 +76,8 @@ class _SquishState extends State<Squish> {
     onPointerCancel: (_) => _set(false),
     child: AnimatedScale(
       scale: _down && !stillMotion(context) ? widget.scale : 1,
-      duration: Duration(milliseconds: _down ? 90 : 380),
-      curve: _down ? Curves.easeOut : springy,
+      duration: Duration(milliseconds: _down ? 80 : 200),
+      curve: Curves.easeOut,
       child: widget.child,
     ),
   );
@@ -124,7 +121,7 @@ class _Digit extends StatelessWidget {
   Widget build(BuildContext context) => ClipRect(
     child: TweenAnimationBuilder<double>(
       tween: Tween(begin: 0, end: digit.toDouble()),
-      duration: Duration(milliseconds: 650 + math.min(order, 10) * 70),
+      duration: Duration(milliseconds: 420 + math.min(order, 10) * 35),
       curve: swift,
       builder: (_, v, _) {
         final low = v.floor(), part = v - low;
@@ -143,16 +140,19 @@ class _Digit extends StatelessWidget {
 double waveAt(double t, int i, int n) {
   if (t >= 1) return 1;
   final start = n <= 1 ? 0.0 : 0.5 * i / (n - 1);
-  return springy.transform(((t - start) / 0.5).clamp(0, 1));
+  return swift.transform(((t - start) / 0.5).clamp(0, 1));
 }
 
-/// Opens a page as a circle growing out of [origin] (the button that was
-/// tapped), and shrinks it back into the button on close.
+/// Opens a page by growing the button that was tapped into it, and shrinks it
+/// back into the button on close.
 class RevealRoute<T> extends PageRoute<T> {
-  RevealRoute({required this.origin, required this.color, required this.builder}) : super(fullscreenDialog: true);
-  final Offset? origin;
+  RevealRoute({required this.from, required this.color, required this.builder}) : super(fullscreenDialog: true);
 
-  /// Fills the circle while it is still small.
+  /// The button on screen. Null when something else opened the page; it then
+  /// rises from the bottom edge.
+  final Rect? from;
+
+  /// The button's colour.
   final Color color;
   final WidgetBuilder builder;
 
@@ -165,9 +165,9 @@ class RevealRoute<T> extends PageRoute<T> {
   @override
   bool get opaque => true;
   @override
-  Duration get transitionDuration => const Duration(milliseconds: 520);
+  Duration get transitionDuration => const Duration(milliseconds: 360);
   @override
-  Duration get reverseTransitionDuration => const Duration(milliseconds: 380);
+  Duration get reverseTransitionDuration => const Duration(milliseconds: 280);
 
   @override
   Widget buildPage(BuildContext context, Animation<double> animation, Animation<double> secondaryAnimation) =>
@@ -180,17 +180,15 @@ class RevealRoute<T> extends PageRoute<T> {
       animation: animation,
       child: child,
       builder: (context, child) {
+        final t = Curves.easeInOutCubicEmphasized.transform(animation.value);
         // The same tree at every step, or the page would lose its state.
-        final t = animation.status == AnimationStatus.reverse
-            ? Curves.easeInOutCubic.transform(animation.value)
-            : Curves.easeInOutCubicEmphasized.transform(animation.value);
         return ClipPath(
-          clipper: _CircleClip(t, origin),
+          clipper: _GrowClip(t, from),
           child: Stack(
             fit: StackFit.passthrough,
             children: [
               child!,
-              IgnorePointer(child: ColoredBox(color: color.withValues(alpha: (1 - t * 1.9).clamp(0, 1)), child: const SizedBox.expand())),
+              IgnorePointer(child: ColoredBox(color: color.withValues(alpha: (1 - t * 2.5).clamp(0, 1)), child: const SizedBox.expand())),
             ],
           ),
         );
@@ -199,34 +197,32 @@ class RevealRoute<T> extends PageRoute<T> {
   }
 }
 
-class _CircleClip extends CustomClipper<Path> {
-  const _CircleClip(this.t, this.origin);
+class _GrowClip extends CustomClipper<Path> {
+  const _GrowClip(this.t, this.from);
   final double t;
-  final Offset? origin;
+  final Rect? from;
 
   @override
   Path getClip(Size size) {
-    final c = origin ?? size.bottomCenter(const Offset(0, -80));
-    if (t >= 1) return Path()..addRect(Offset.zero & size);
-    final far = [Offset.zero, size.topRight(Offset.zero), size.bottomLeft(Offset.zero), size.bottomRight(Offset.zero)]
-        .map((o) => (o - c).distance)
-        .reduce(math.max);
-    return Path()..addOval(Rect.fromCircle(center: c, radius: ui.lerpDouble(0, far, t)!));
+    final page = Offset.zero & size;
+    if (t >= 1) return Path()..addRect(page);
+    final start = from ?? Rect.fromLTWH(0, size.height, size.width, 0);
+    return Path()..addRRect(RRect.fromRectAndRadius(Rect.lerp(start, page, t)!, Radius.circular(ui.lerpDouble(16, 28, t)!)));
   }
 
   @override
-  bool shouldReclip(_CircleClip old) => old.t != t || old.origin != origin;
+  bool shouldReclip(_GrowClip old) => old.t != t || old.from != from;
 }
 
-/// Pages slide in over the previous one, which steps back and rounds its corners.
+/// A page slides in a short way while it fades in; the one below moves aside a little.
 class StackTransitions extends PageTransitionsBuilder {
   const StackTransitions();
 
   @override
-  Duration get transitionDuration => const Duration(milliseconds: 460);
+  Duration get transitionDuration => const Duration(milliseconds: 320);
 
   @override
-  Duration get reverseTransitionDuration => const Duration(milliseconds: 340);
+  Duration get reverseTransitionDuration => const Duration(milliseconds: 220);
 
   @override
   Widget buildTransitions<T>(PageRoute<T> route, BuildContext context, Animation<double> animation, Animation<double> secondaryAnimation, Widget child) {
@@ -236,16 +232,9 @@ class StackTransitions extends PageTransitionsBuilder {
     return AnimatedBuilder(
       animation: Listenable.merge([enter, leave]),
       child: child,
-      builder: (context, child) => FractionalTranslation(
-        translation: Offset(1 - enter.value, 0),
-        child: Transform.scale(
-          scale: 1 - 0.07 * leave.value,
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(32 * math.max(1 - enter.value, leave.value)),
-            clipBehavior: enter.value == 1 && leave.value == 0 ? Clip.none : Clip.antiAlias,
-            child: child,
-          ),
-        ),
+      builder: (context, child) => Transform.translate(
+        offset: Offset(MediaQuery.sizeOf(context).width * (0.22 * (1 - enter.value) - 0.08 * leave.value), 0),
+        child: Opacity(opacity: enter.value.clamp(0, 1), child: child),
       ),
     );
   }
@@ -266,7 +255,7 @@ class TabSlider extends StatefulWidget {
 }
 
 class _TabSliderState extends State<TabSlider> with SingleTickerProviderStateMixin {
-  late final _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 420), value: 1);
+  late final _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 260), value: 1);
   late int _from = widget.index;
 
   @override
@@ -304,7 +293,7 @@ class _TabSliderState extends State<TabSlider> with SingleTickerProviderStateMix
                     child: ExcludeFocus(
                       excluding: !current,
                       child: Transform.translate(
-                        offset: current ? Offset(dir * 90 * (1 - t), 0) : Offset.zero,
+                        offset: current ? Offset(dir * 28 * (1 - t), 0) : Offset.zero,
                         child: Opacity(opacity: current ? t.clamp(0, 1) : 1, child: Material(color: widget.color, child: tab)),
                       ),
                     ),
@@ -317,18 +306,15 @@ class _TabSliderState extends State<TabSlider> with SingleTickerProviderStateMix
   );
 }
 
-/// Changes the theme as a circle spreading from the tapped swatch: a picture
-/// of the old look stays on top while the hole in it grows.
+/// Changes the theme with a cross-fade: a picture of the old look fades out
+/// on top of the new one.
 class ThemeReveal extends StatefulWidget {
   const ThemeReveal({super.key, required this.child});
   final Widget child;
 
-  /// Runs [change] behind the effect, starting at [from]'s centre.
-  static void run(BuildContext from, VoidCallback change) {
-    final state = from.findAncestorStateOfType<_ThemeRevealState>();
-    final box = from.findRenderObject();
-    if (state == null || box is! RenderBox || stillMotion(from)) return change();
-    state._start(box.localToGlobal(box.size.center(Offset.zero)), change);
+  static void run(BuildContext context, VoidCallback change) {
+    final state = context.findAncestorStateOfType<_ThemeRevealState>();
+    state == null || stillMotion(context) ? change() : state._start(change);
   }
 
   @override
@@ -337,24 +323,26 @@ class ThemeReveal extends StatefulWidget {
 
 class _ThemeRevealState extends State<ThemeReveal> with SingleTickerProviderStateMixin {
   final _key = GlobalKey();
-  late final _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 650))
+  late final _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 280))
     ..addStatusListener((s) {
       if (s == AnimationStatus.completed) _clear();
     });
   ui.Image? _old;
-  Offset _origin = Offset.zero;
 
-  void _start(Offset origin, VoidCallback change) {
+  void _start(VoidCallback change) {
     final boundary = _key.currentContext?.findRenderObject() as RenderRepaintBoundary?;
+    ui.Image? picture;
     try {
-      _old?.dispose();
-      _old = boundary?.toImageSync(pixelRatio: MediaQuery.devicePixelRatioOf(context));
+      picture = boundary?.toImageSync(pixelRatio: MediaQuery.devicePixelRatioOf(context));
     } catch (_) {
-      _old = null; // no picture, no effect; the theme still changes
+      // No picture, no effect; the theme still changes.
     }
-    setState(() => _origin = origin);
+    setState(() {
+      _old?.dispose();
+      _old = picture;
+    });
     change();
-    if (_old != null) _c.forward(from: 0);
+    if (picture != null) _c.forward(from: 0);
   }
 
   void _clear() => setState(() {
@@ -375,25 +363,10 @@ class _ThemeRevealState extends State<ThemeReveal> with SingleTickerProviderStat
       RepaintBoundary(key: _key, child: widget.child),
       if (_old != null)
         Positioned.fill(
-          child: IgnorePointer(child: CustomPaint(painter: _HolePainter(_old!, _origin, _c))),
+          child: IgnorePointer(
+            child: RawImage(image: _old, fit: BoxFit.fill, opacity: ReverseAnimation(CurvedAnimation(parent: _c, curve: Curves.easeOut))),
+          ),
         ),
     ],
   );
-}
-
-class _HolePainter extends CustomPainter {
-  _HolePainter(this.image, this.origin, this.t) : super(repaint: t);
-  final ui.Image image;
-  final Offset origin;
-  final Animation<double> t;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final r = Curves.easeInOutCubic.transform(t.value) * size.bottomRight(Offset.zero).distance;
-    canvas.clipPath(Path.combine(PathOperation.difference, Path()..addRect(Offset.zero & size), Path()..addOval(Rect.fromCircle(center: origin, radius: r))));
-    canvas.drawImageRect(image, Offset.zero & Size(image.width.toDouble(), image.height.toDouble()), Offset.zero & size, Paint());
-  }
-
-  @override
-  bool shouldRepaint(_HolePainter old) => old.image != image || old.origin != origin;
 }

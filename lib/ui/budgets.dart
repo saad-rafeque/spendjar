@@ -8,7 +8,6 @@ import '../core/theme.dart';
 import '../data/models.dart';
 import '../domain/analytics.dart';
 import '../state/app_state.dart';
-import 'motion.dart';
 import 'widgets.dart';
 
 Future<void> openBudgets(BuildContext context) =>
@@ -88,44 +87,32 @@ class HomeBudgets extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(gutter, 24, gutter - 8, 2),
         ),
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: gutter - 4),
-          child: Column(
-            children: [
-              for (final (i, s) in list.take(3).indexed)
-                Rise(
-                  order: i,
-                  child: Padding(
-                    padding: const EdgeInsets.only(top: 8),
-                    child: Squish(
-                      scale: 0.97,
-                      child: Panel(
-                        child: InkWell(
-                          onTap: () => openBudgets(context),
-                          child: Padding(
-                            padding: const EdgeInsets.fromLTRB(14, 14, 18, 14),
-                            child: Row(
-                              children: [
-                                CategoryBadge(app.category(s.categoryId), size: 46),
-                                const SizedBox(width: 14),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Text(app.categoryName(s.categoryId), style: context.text.titleSmall),
-                                      const SizedBox(height: 6),
-                                      BudgetBar(s),
-                                    ],
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
+          padding: const EdgeInsets.fromLTRB(gutter, 8, gutter, 0),
+          child: Panel(
+            child: InkWell(
+              onTap: () => openBudgets(context),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(18, 4, 18, 4),
+                child: Column(
+                  children: [
+                    for (final (i, s) in list.take(3).indexed) ...[
+                      if (i > 0) const Divider(),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(app.categoryName(s.categoryId), style: context.text.titleSmall),
+                            const SizedBox(height: 10),
+                            BudgetBar(s),
+                          ],
                         ),
                       ),
-                    ),
-                  ),
+                    ],
+                  ],
                 ),
-            ],
+              ),
+            ),
           ),
         ),
       ],

@@ -40,14 +40,14 @@ class HomeUdhaar extends StatelessWidget {
       if (t.iOwe > 0) 'You owe ${fmt.money(t.iOwe)}',
     ];
     return Padding(
-      padding: const EdgeInsets.fromLTRB(gutter - 4, 18, gutter - 4, 0),
-      child: Squish(scale: 0.97, child: Panel(child: InkWell(
+      padding: const EdgeInsets.fromLTRB(gutter, 16, gutter, 0),
+      child: Squish(child: Panel(child: InkWell(
         onTap: () => openUdhaar(context),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
           child: Row(
             children: [
-              Icon(LucideIcons.handCoins, size: 26, color: p.accentText),
+              Icon(LucideIcons.handCoins, size: 20, color: p.accentText),
               const SizedBox(width: 14),
               Expanded(
                 child: Column(

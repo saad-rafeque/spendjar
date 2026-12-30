@@ -105,7 +105,7 @@ class Bars extends StatelessWidget {
       label: 'Bar chart. ${[for (var i = 0; i < values.length; i++) if (values[i] > 0) '${tipTitles[i]}: ${fmt.money(values[i])}'].join('; ')}',
       child: SizedBox(
         height: height,
-        child: Entrance(duration: const Duration(milliseconds: 1100), builder: (context, t, _) => BarChart(
+        child: Entrance(duration: const Duration(milliseconds: 700), builder: (context, t, _) => BarChart(
           duration: t < 1 ? Duration.zero : _anim(context),
           BarChartData(
             maxY: maxY,
@@ -136,7 +136,7 @@ class Bars extends StatelessWidget {
                     color: futureFrom != null && i >= futureFrom!
                         ? p.chartMuted
                         : highlight != null && i != highlight
-                            ? p.chart.withValues(alpha: 0.55)
+                            ? p.chart.withValues(alpha: 0.4)
                             : p.chart,
                     borderRadius: BorderRadius.vertical(top: Radius.circular(math.min(4, barW / 2))),
                   ),
@@ -175,7 +175,7 @@ class Lines extends StatelessWidget {
       label: 'Line chart of ${series.map((s) => s.name).join(', ')} over ${tipTitles.first} to ${tipTitles.last}.',
       child: SizedBox(
         height: height,
-        child: Entrance(duration: const Duration(milliseconds: 900), curve: swift, builder: (context, t, _) => LineChart(
+        child: Entrance(duration: const Duration(milliseconds: 600), curve: swift, builder: (context, t, _) => LineChart(
           duration: t < 1 ? Duration.zero : _anim(context),
           LineChartData(
             minY: 0,
@@ -247,6 +247,57 @@ class Lines extends StatelessWidget {
   }
 }
 
+/// The month's spending as one bar divided by category, with the biggest
+/// three named below. Everything else is one grey part.
+class CategorySplit extends StatelessWidget {
+  const CategorySplit({super.key, required this.totals, required this.categoryOf});
+  final List<CategoryTotal> totals;
+  final Category Function(String id) categoryOf;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final top = totals.take(3).toList();
+    final rest = 1 - top.fold<double>(0, (s, c) => s + c.share);
+    final parts = [
+      for (final c in top) (categoryOf(c.categoryId).name, c.share, Color(categoryOf(c.categoryId).color)),
+      if (totals.length > 3) ('Rest', rest, p.textFaint.withValues(alpha: 0.45)),
+    ];
+    return Semantics(
+      label: parts.map((x) => '${x.$1} ${(x.$2 * 100).round()}%').join(', '),
+      excludeSemantics: true,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Entrance(
+          duration: const Duration(milliseconds: 600),
+          curve: swift,
+          builder: (_, t, child) => ClipRect(child: Align(alignment: Alignment.centerLeft, widthFactor: t, child: child)),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(4),
+            child: SizedBox(
+              height: 8,
+              child: Row(children: [
+                for (final (i, (_, share, color)) in parts.indexed) ...[
+                  if (i > 0) const SizedBox(width: 2),
+                  Expanded(flex: math.max(1, (share * 1000).round()), child: ColoredBox(color: color, child: const SizedBox.expand())),
+                ],
+              ]),
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        Wrap(spacing: 14, runSpacing: 6, children: [
+          for (final (name, share, color) in parts)
+            Row(mainAxisSize: MainAxisSize.min, children: [
+              CategoryDot(color, size: 7),
+              const SizedBox(width: 6),
+              Flexible(child: Text('$name ${(share * 100).round()}%', style: context.text.labelMedium, maxLines: 1, overflow: TextOverflow.ellipsis)),
+            ]),
+        ]),
+      ]),
+    );
+  }
+}
+
 /// Donut of category shares with a tappable legend. The centre shows the
 /// total, or the touched category's amount.
 class CategoryBreakdown extends StatefulWidget {
@@ -274,12 +325,12 @@ class _CategoryBreakdownState extends State<CategoryBreakdown> {
       SizedBox(
         height: 200,
         child: Stack(alignment: Alignment.center, children: [
-          Entrance(duration: const Duration(milliseconds: 900), curve: swift, builder: (context, t, _) => PieChart(
+          Entrance(duration: const Duration(milliseconds: 600), curve: swift, builder: (context, t, _) => PieChart(
             duration: t < 1 ? Duration.zero : _anim(context),
             PieChartData(
-              startDegreeOffset: -90 - 200 * (1 - t),
-              sectionsSpace: 2.5,
-              centerSpaceRadius: 66,
+              startDegreeOffset: -90,
+              sectionsSpace: 2,
+              centerSpaceRadius: 76,
               pieTouchData: PieTouchData(
                 touchCallback: (event, r) {
                   if (!event.isInterestedForInteractions) return;
@@ -293,7 +344,7 @@ class _CategoryBreakdownState extends State<CategoryBreakdown> {
                     value: c.total.toDouble(),
                     color: Color(widget.categoryOf(c.categoryId).color)
                         .withValues(alpha: touched == null || touched == c ? 1 : 0.35),
-                    radius: (touched == c ? 30 : 24) * t,
+                    radius: touched == c ? 16 : 12,
                     showTitle: false,
                   ),
               ],
@@ -335,7 +386,7 @@ class _CategoryBreakdownState extends State<CategoryBreakdown> {
               const SizedBox(height: 7),
               Padding(
                 padding: const EdgeInsets.only(left: 18),
-                child: Meter(c.share, height: 8, color: Color(widget.categoryOf(c.categoryId).color).withValues(alpha: touched == null || touched == c ? 1 : 0.35)),
+                child: Meter(c.share, height: 3, color: Color(widget.categoryOf(c.categoryId).color).withValues(alpha: touched == null || touched == c ? 1 : 0.35)),
               ),
             ]),
           ),

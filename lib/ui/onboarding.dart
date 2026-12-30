@@ -4,7 +4,6 @@ import '../core/brand.dart';
 import '../core/theme.dart';
 import '../data/models.dart';
 import '../state/app_state.dart';
-import 'coins.dart';
 import 'settings.dart' show showRestoreSheet;
 import 'widgets.dart';
 
@@ -54,27 +53,16 @@ class _OnboardingState extends State<Onboarding> {
     return Backdrop(
       child: Scaffold(
         backgroundColor: Colors.transparent,
-        body: ListView(
-            padding: EdgeInsets.zero,
+        body: SafeArea(
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(gutter + 4, 40, gutter + 4, 24),
             children: [
-              HeroHeader(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Padding(
-                    padding: EdgeInsets.fromLTRB(gutter + 4, MediaQuery.paddingOf(context).top + 24, gutter + 4, 0),
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(appName, style: context.text.titleLarge!.copyWith(color: p.trim[0])),
-                      const SizedBox(height: 10),
-                      Text('See where your\nmoney goes.', style: context.text.displaySmall!.copyWith(color: p.onHero)),
-                    ]),
-                  ),
-                  const CoinPile(expenses: [], decoration: true, height: 170),
-                ]),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(gutter + 4, 22, gutter + 4, 24),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(appName, style: context.text.titleMedium!.copyWith(color: p.accentText)),
+              const SizedBox(height: 36),
+              Text('A clear record of\nwhere your money goes.', style: context.text.headlineMedium!.copyWith(fontSize: 30, letterSpacing: -0.9)),
+              const SizedBox(height: 12),
               Text('Two quick choices and you can record your first expense.', style: context.text.bodyLarge!.copyWith(color: p.textMuted)),
-              const SizedBox(height: 26),
+              const SizedBox(height: 36),
               Text('Currency', style: context.text.titleSmall),
               const SizedBox(height: 12),
               Wrap(
@@ -117,9 +105,8 @@ class _OnboardingState extends State<Onboarding> {
                 alignment: Alignment.centerLeft,
                 child: TextButton(onPressed: _restore, child: const Text('Have a backup? Restore it')),
               ),
-                ]),
-              ),
             ],
+          ),
         ),
         bottomNavigationBar: SafeArea(
           child: Padding(

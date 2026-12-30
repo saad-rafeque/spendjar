@@ -10,7 +10,6 @@ import '../data/models.dart';
 import '../domain/analytics.dart';
 import '../state/app_state.dart';
 import 'budgets.dart' show announceBudget;
-import 'coins.dart';
 import 'motion.dart';
 import 'widgets.dart';
 
@@ -24,7 +23,7 @@ Future<void> openExpenseForm(BuildContext context, {Expense? expense, String? ca
   _formOpen = true; // cleared when the form is disposed
   await Navigator.of(context, rootNavigator: true).push(
     RevealRoute(
-      origin: from is RenderBox && from.size.longestSide < 100 ? from.localToGlobal(from.size.center(Offset.zero)) : null,
+      from: from is RenderBox && from.size.longestSide < 100 ? from.localToGlobal(Offset.zero) & from.size : null,
       color: context.palette.accent,
       builder: (_) => ExpenseForm(expense: expense, categoryId: categoryId),
     ),
@@ -169,41 +168,26 @@ class _ExpenseFormState extends State<ExpenseForm> {
     if (t != null) setState(() => _time = t);
   }
 
-  /// Long amounts shrink so every digit stays visible next to the coin.
-  double _fitAmount(TextStyle style) {
-    double width(String t, TextStyle s) {
-      final painter = TextPainter(text: TextSpan(text: t, style: s), textDirection: TextDirection.ltr, textScaler: MediaQuery.textScalerOf(context))..layout();
-      final w = painter.width;
-      painter.dispose();
-      return w;
-    }
-
-    final symbol = width(AppScope.read(context).settings.currency.symbol, context.text.headlineSmall!);
-    // The page, less its gutters, the coin, the gaps and the cursor.
-    final room = MediaQuery.sizeOf(context).width - 2 * gutter - 64 - 14 - symbol - 8 - 8;
-    return style.fontSize! * math.min(1, room / math.max(1, width(_amount.text, style)));
-  }
-
   @override
   Widget build(BuildContext context) {
     final app = AppScope.of(context);
     final p = context.palette;
     final today = dayOf(DateTime.now());
+    // Long amounts shrink so every digit stays visible.
+    final roomFor = 9 / MediaQuery.textScalerOf(context).scale(1);
+    final double amountSize = 46.0 * math.min(1.0, roomFor / math.max(1, _amount.text.length)).toDouble();
     final yesterday = addDays(today, -1);
-    final amountStyle = context.text.displaySmall!.copyWith(fontSize: 54, color: p.onHero);
     final suggestions = _editing ? const <(String, String)>[] : _suggestions(app);
 
     return Backdrop(
       child: Scaffold(
         backgroundColor: Colors.transparent,
         appBar: AppBar(
-          toolbarHeight: 60,
-          shape: const Border(), // the amount below continues the header
           leading: IconButton(tooltip: 'Close', icon: const Icon(LucideIcons.x), onPressed: () => Navigator.pop(context)),
           title: Text(_editing ? 'Edit expense' : 'New expense'),
           // Reachable while the keyboard covers the bottom button.
           actions: [
-            TextButton(onPressed: _saving ? null : _save, style: TextButton.styleFrom(foregroundColor: p.onHero), child: const Text('Save')),
+            TextButton(onPressed: _saving ? null : _save, child: const Text('Save')),
             const SizedBox(width: 8),
           ],
         ),
@@ -211,18 +195,18 @@ class _ExpenseFormState extends State<ExpenseForm> {
           padding: const EdgeInsets.only(bottom: 24),
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           children: [
-            HeroHeader(child: Padding(
-              padding: const EdgeInsets.fromLTRB(gutter, 4, gutter, 6),
+            const SizedBox(height: 12),
+            // Amount
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: gutter),
               child: Column(
                 children: [
-
+                  Text('Amount', style: context.text.labelMedium),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
-                      FlipCoin(app.category(_categoryId), size: 64),
-                      const SizedBox(width: 14),
-                      Text(app.settings.currency.symbol, style: context.text.headlineSmall!.copyWith(color: p.onHero.withValues(alpha: 0.85))),
+                      Text(app.settings.currency.symbol, style: context.text.headlineSmall!.copyWith(color: p.textMuted)),
                       const SizedBox(width: 8),
                       Flexible(
                         child: IntrinsicWidth(
@@ -232,12 +216,12 @@ class _ExpenseFormState extends State<ExpenseForm> {
                           textAlign: TextAlign.center,
                           keyboardType: const TextInputType.numberWithOptions(decimal: true),
                           inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))],
-                          style: amountStyle.copyWith(fontSize: _fitAmount(amountStyle)),
-                          cursorColor: p.trim[0],
+                          style: context.text.displaySmall!.copyWith(fontSize: amountSize),
+                          cursorColor: p.accentText,
                           onChanged: (_) => setState(() => _amountError = null),
                           decoration: InputDecoration(
                             hintText: '0',
-                            hintStyle: context.text.displaySmall!.copyWith(fontSize: 54, color: p.onHero.withValues(alpha: 0.4)),
+                            hintStyle: context.text.displaySmall!.copyWith(fontSize: 46, color: p.textFaint.withValues(alpha: 0.6)),
                             filled: false,
                             border: InputBorder.none,
                             enabledBorder: InputBorder.none,
@@ -251,17 +235,17 @@ class _ExpenseFormState extends State<ExpenseForm> {
                     ],
                   ),
                   AnimatedSize(
-                    duration: const Duration(milliseconds: 180),
+                    duration: Duration(milliseconds: stillMotion(context) ? 0 : 180),
                     child: _amountError == null
                         ? const SizedBox(width: double.infinity)
                         : Padding(
                             padding: const EdgeInsets.only(top: 2),
-                            child: Text(_amountError!, style: context.text.labelLarge!.copyWith(fontSize: 15, color: p.trim[0])),
+                            child: Text(_amountError!, style: context.text.bodySmall!.copyWith(color: p.danger)),
                           ),
                   ),
                 ],
               ),
-            )),
+            ),
             const SizedBox(height: 22),
             // Title
             Padding(

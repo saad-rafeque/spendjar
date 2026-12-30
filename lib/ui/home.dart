@@ -7,7 +7,6 @@ import '../domain/analytics.dart';
 import '../state/app_state.dart';
 import 'budgets.dart';
 import 'charts.dart';
-import 'coins.dart';
 import 'expense_form.dart';
 import 'history.dart';
 import 'motion.dart';
@@ -38,32 +37,31 @@ class HomeScreen extends StatelessWidget {
     );
     final recent = app.expenses.take(6).toList();
     final todayIndex = now.day - 1;
-    final label = context.text.labelLarge!.copyWith(fontSize: 15, fontWeight: FontWeight.w600, color: p.onHero.withValues(alpha: 0.85));
 
     return CustomScrollView(slivers: [
       SliverToBoxAdapter(
-        child: HeroHeader(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(gutter, 16, gutter, 0),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(gutter, 8, gutter, 0),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Row(children: [
-                  Text(appName, style: context.text.titleLarge!.copyWith(color: p.trim[0])),
-                  const SizedBox(width: 12),
-                  Expanded(child: FitText(fmt.month(now), style: label, alignment: Alignment.centerRight)),
-                ]),
-                const SizedBox(height: 18),
-                Text('Spent in ${fmt.monthName(now)}', style: label),
-                Semantics(
-                  label: 'Spent this month: ${fmt.money(s.total)}',
-                  excludeSemantics: true,
-                  child: FitText(fmt.money(s.total), rolling: true, style: context.text.displaySmall!.copyWith(fontSize: 58, color: p.onHero)),
-                ),
-                if (s.count > 0)
-                  Delta(cmp.pct, suffix: 'vs same point in ${fmt.monthName(addMonths(now, -1))}', style: label, color: p.onHero),
-              ]),
+            Row(children: [
+              Text(appName, style: context.text.titleMedium),
+              const SizedBox(width: 12),
+              Expanded(child: FitText(fmt.month(now), style: context.text.labelMedium, alignment: Alignment.centerRight)),
+            ]),
+            const SizedBox(height: 30),
+            Text('Spent in ${fmt.monthName(now)}', style: context.text.labelMedium),
+            const SizedBox(height: 6),
+            Semantics(
+              label: 'Spent this month: ${fmt.money(s.total)}',
+              excludeSemantics: true,
+              child: FitText(fmt.money(s.total), rolling: true, style: context.text.displaySmall!.copyWith(fontSize: 46, letterSpacing: -2)),
             ),
-            if (s.count > 0) CoinPile(expenses: inPeriod(app.expenses, month), height: 150) else const SizedBox(height: 28),
+            const SizedBox(height: 8),
+            if (s.count > 0) ...[
+              Delta(cmp.pct, suffix: 'vs same point in ${fmt.monthName(addMonths(now, -1))}'),
+              const SizedBox(height: 26),
+              CategorySplit(totals: categoryTotals(inPeriod(app.expenses, month)), categoryOf: app.category),
+            ],
           ]),
         ),
       ),
@@ -71,21 +69,24 @@ class HomeScreen extends StatelessWidget {
         SliverToBoxAdapter(
           child: Rise(
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(gutter - 4, 16, gutter - 4, 0),
+              padding: const EdgeInsets.fromLTRB(gutter, 28, gutter, 0),
               child: Panel(
-                radius: 28,
-                padding: const EdgeInsets.fromLTRB(20, 20, 20, 18),
+                padding: const EdgeInsets.fromLTRB(18, 18, 18, 18),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('Daily spending', style: context.text.labelMedium),
+                  const SizedBox(height: 14),
                   Bars(
                     values: [for (final d in days) d.total],
                     axisLabels: [for (final d in days) d.day.day == 1 || d.day.day % 7 == 1 ? '${d.day.day}' : ''],
                     tipTitles: [for (final d in days) fmt.dayShort(d.day)],
                     highlight: todayIndex,
                     futureFrom: todayIndex + 1,
-                    height: 110,
+                    height: 104,
                     axis: false,
                   ),
-                  const SizedBox(height: 18),
+                  const SizedBox(height: 14),
+                  const Divider(),
+                  const SizedBox(height: 14),
                   StatRow([
                     Stat('Average / day', fmt.money(s.avgPerDay.round())),
                     Stat('Expenses', '${s.count}'),

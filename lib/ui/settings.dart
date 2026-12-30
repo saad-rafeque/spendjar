@@ -547,7 +547,7 @@ class _Swatch extends StatelessWidget {
     height: 56,
     alignment: Alignment.center,
     decoration: BoxDecoration(
-      color: palette.hero,
+      color: palette.scheme.surfaceContainerHigh,
       borderRadius: BorderRadius.circular(16),
       border: Border.all(color: ring, width: selected ? 2 : 1),
     ),

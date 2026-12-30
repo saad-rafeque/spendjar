@@ -273,7 +273,7 @@ enum AppThemeMode { system, light, dark }
 /// Colour themes. Everything except [lime] is a Material 3 scheme generated
 /// from [seed]; [wallpaper] takes its seed from the phone (Android 12+).
 enum ColorTheme {
-  marigold('Marigold', 0xFFFFB627),
+  graphite('Graphite', 0xFF14181A),
   wallpaper('Wallpaper', null),
   ocean('Ocean', 0xFF1B6EC2),
   violet('Violet', 0xFF6750A4),
@@ -299,7 +299,7 @@ class Settings {
     this.onboarded = false,
     this.currencyCode = 'PKR',
     this.themeMode = AppThemeMode.dark,
-    this.colorTheme = ColorTheme.marigold,
+    this.colorTheme = ColorTheme.graphite,
     this.reminderEnabled = true,
     this.reminderHour = 22,
     this.reminderMinute = 0,

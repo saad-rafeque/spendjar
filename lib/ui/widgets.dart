@@ -6,7 +6,6 @@ import '../core/theme.dart';
 import '../data/models.dart';
 import '../domain/analytics.dart';
 import '../state/app_state.dart';
-import 'coins.dart';
 import 'expense_detail.dart';
 import 'motion.dart';
 
@@ -34,7 +33,7 @@ const categoryIcons = <String, IconData>{
 };
 
 class CategoryBadge extends StatelessWidget {
-  const CategoryBadge(this.category, {super.key, this.size = 42});
+  const CategoryBadge(this.category, {super.key, this.size = 40});
   final Category category;
   final double size;
 
@@ -45,8 +44,8 @@ class CategoryBadge extends StatelessWidget {
       width: size,
       height: size,
       decoration: BoxDecoration(
-        color: c.withValues(alpha: context.palette.dark ? 0.2 : 0.28),
-        shape: BoxShape.circle,
+        color: c.withValues(alpha: context.palette.dark ? 0.14 : 0.16),
+        borderRadius: BorderRadius.circular(size * 0.28),
       ),
       child: Icon(
         categoryIcons[category.icon] ?? LucideIcons.circleEllipsis,
@@ -86,9 +85,9 @@ class SliverNavClearance extends StatelessWidget {
   Widget build(BuildContext context) => SliverToBoxAdapter(child: SizedBox(height: navClearance(context)));
 }
 
-/// A thick rounded progress bar that fills up when it appears or changes.
+/// A progress bar that fills up when it appears or changes.
 class Meter extends StatelessWidget {
-  const Meter(this.value, {super.key, required this.color, this.height = 10});
+  const Meter(this.value, {super.key, required this.color, this.height = 4});
   final double value;
   final Color color;
   final double height;
@@ -96,7 +95,7 @@ class Meter extends StatelessWidget {
   @override
   Widget build(BuildContext context) => TweenAnimationBuilder<double>(
     tween: Tween(begin: 0, end: value.clamp(0, 1)),
-    duration: Duration(milliseconds: stillMotion(context) ? 0 : 900),
+    duration: Duration(milliseconds: stillMotion(context) ? 0 : 600),
     curve: swift,
     builder: (_, v, _) => ClipRRect(
       borderRadius: BorderRadius.circular(height / 2),
@@ -178,7 +177,7 @@ class ExpenseRow extends StatelessWidget {
               ConstrainedBox(
                 constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.42),
                 child: FitText(fmt.money(expense.amount, negative: true),
-                    style: context.text.titleMedium, alignment: Alignment.centerRight),
+                    style: context.text.bodyLarge!.copyWith(fontWeight: FontWeight.w600), alignment: Alignment.centerRight),
               ),
             ],
           ),
@@ -219,7 +218,7 @@ class _Separator extends StatelessWidget {
   const _Separator();
   @override
   Widget build(BuildContext context) => const Padding(
-        padding: EdgeInsets.only(left: gutter + 42 + 14, right: gutter),
+        padding: EdgeInsets.only(left: gutter + 40 + 14, right: gutter),
         child: Divider(),
       );
 }
@@ -312,8 +311,6 @@ class EmptyState extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.fromLTRB(gutter + 12, 48, gutter + 12, 48),
         child: Column(children: [
-          const HoppingCoin(),
-          const SizedBox(height: 18),
           Text(title, style: context.text.titleLarge, textAlign: TextAlign.center),
           const SizedBox(height: 8),
           Text(body,
@@ -410,11 +407,11 @@ class Pill extends StatelessWidget {
       selected: selected,
       button: true,
       child: Squish(child: Material(
-        color: selected ? p.accent : p.field,
+        color: selected ? p.accent : Colors.transparent,
         animateColor: !stillMotion(context),
-        shape: const StadiumBorder(),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10), side: BorderSide(color: selected ? p.accent : p.hairline)),
         child: InkWell(
-          customBorder: const StadiumBorder(),
+          customBorder: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
           onTap: onTap,
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 40),
@@ -454,23 +451,24 @@ class Segmented<T> extends StatelessWidget {
     final p = context.palette;
     final index = values.indexOf(selected);
     return Container(
-      height: 48,
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(color: p.field, borderRadius: BorderRadius.circular(24)),
+      height: 44,
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(color: p.field, borderRadius: BorderRadius.circular(12)),
       child: LayoutBuilder(builder: (context, c) {
         final w = c.maxWidth / values.length;
         return Stack(children: [
           AnimatedPositioned(
-            duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 380),
-            curve: springy,
+            duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 260),
+            curve: swift,
             left: w * index,
             width: w,
             top: 0,
             bottom: 0,
             child: DecoratedBox(
               decoration: BoxDecoration(
-                color: p.accent,
-                borderRadius: BorderRadius.circular(20),
+                color: p.dark ? p.scheme.surfaceContainerHighest : p.card,
+                borderRadius: BorderRadius.circular(9),
+                border: Border.all(color: p.hairline),
               ),
             ),
           ),
@@ -489,7 +487,7 @@ class Segmented<T> extends StatelessWidget {
                         child: FitText(label(v),
                             style: context.text.labelLarge!.copyWith(
                               fontSize: 14,
-                              color: v == selected ? p.onAccent : p.textMuted,
+                              color: v == selected ? p.text : p.textMuted,
                             )),
                       ),
                     ),
@@ -515,12 +513,12 @@ Future<T?> showAppSheet<T>(BuildContext context, WidgetBuilder builder) {
       barrierColor: Colors.black.withValues(alpha: context.palette.dark ? 0.5 : 0.25),
       sheetAnimationStyle: stillMotion(context)
           ? AnimationStyle.noAnimation
-          : const AnimationStyle(duration: Duration(milliseconds: 480), curve: swift, reverseDuration: Duration(milliseconds: 240)),
+          : const AnimationStyle(duration: Duration(milliseconds: 340), curve: swift, reverseDuration: Duration(milliseconds: 240)),
       builder: (ctx) => Padding(
         padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(ctx).bottom),
         child: Panel(
           strong: true,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
           child: SafeArea(
             top: false,
             child: Column(mainAxisSize: MainAxisSize.min, children: [
