@@ -169,15 +169,28 @@ class _ExpenseFormState extends State<ExpenseForm> {
     if (t != null) setState(() => _time = t);
   }
 
+  /// Long amounts shrink so every digit stays visible next to the coin.
+  double _fitAmount(TextStyle style) {
+    double width(String t, TextStyle s) {
+      final painter = TextPainter(text: TextSpan(text: t, style: s), textDirection: TextDirection.ltr, textScaler: MediaQuery.textScalerOf(context))..layout();
+      final w = painter.width;
+      painter.dispose();
+      return w;
+    }
+
+    final symbol = width(AppScope.read(context).settings.currency.symbol, context.text.headlineSmall!);
+    // The page, less its gutters, the coin, the gaps and the cursor.
+    final room = MediaQuery.sizeOf(context).width - 2 * gutter - 64 - 14 - symbol - 8 - 8;
+    return style.fontSize! * math.min(1, room / math.max(1, width(_amount.text, style)));
+  }
+
   @override
   Widget build(BuildContext context) {
     final app = AppScope.of(context);
     final p = context.palette;
     final today = dayOf(DateTime.now());
-    // Long amounts shrink so every digit stays visible.
-    final roomFor = 8 / MediaQuery.textScalerOf(context).scale(1);
-    final double amountSize = 54.0 * math.min(1.0, roomFor / math.max(1, _amount.text.length)).toDouble();
     final yesterday = addDays(today, -1);
+    final amountStyle = context.text.displaySmall!.copyWith(fontSize: 54, color: p.onHero);
     final suggestions = _editing ? const <(String, String)>[] : _suggestions(app);
 
     return Backdrop(
@@ -199,16 +212,16 @@ class _ExpenseFormState extends State<ExpenseForm> {
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           children: [
             HeroHeader(child: Padding(
-              padding: const EdgeInsets.fromLTRB(gutter, 10, gutter, 8),
+              padding: const EdgeInsets.fromLTRB(gutter, 4, gutter, 6),
               child: Column(
                 children: [
-                  FlipCoin(app.category(_categoryId)),
-                  const SizedBox(height: 8),
-                  Text('Amount', style: context.text.labelMedium!.copyWith(color: p.onHero.withValues(alpha: 0.85))),
+
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
+                      FlipCoin(app.category(_categoryId), size: 64),
+                      const SizedBox(width: 14),
                       Text(app.settings.currency.symbol, style: context.text.headlineSmall!.copyWith(color: p.onHero.withValues(alpha: 0.85))),
                       const SizedBox(width: 8),
                       Flexible(
@@ -219,7 +232,7 @@ class _ExpenseFormState extends State<ExpenseForm> {
                           textAlign: TextAlign.center,
                           keyboardType: const TextInputType.numberWithOptions(decimal: true),
                           inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))],
-                          style: context.text.displaySmall!.copyWith(fontSize: amountSize, color: p.onHero),
+                          style: amountStyle.copyWith(fontSize: _fitAmount(amountStyle)),
                           cursorColor: p.trim[0],
                           onChanged: (_) => setState(() => _amountError = null),
                           decoration: InputDecoration(

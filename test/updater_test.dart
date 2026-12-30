@@ -93,7 +93,7 @@ void main() {
       tag = 'v1.3.1';
       await updater.downloadAndInstall();
       expect(updater.available!.version, '1.3.1');
-      expect(installed.single, endsWith('LifeSync-1.3.1.apk'));
+      expect(installed.single, endsWith('SpendJar-1.3.1.apk'));
     });
 
     test('a release that was withdrawn, or no connection, is explained', () async {

@@ -16,6 +16,11 @@ void main() {
         final pairs = {
           'text': (p.text, p.bg), 'muted': (p.textMuted, p.bg), 'faint': (p.textFaint, p.bg), 'accentText': (p.accentText, p.bg), //
           'onAccent': (p.onAccent, p.accent), 'danger': (p.danger, p.bg), 'up': (p.up, p.bg), 'down': (p.down, p.bg),
+          'onHero': (p.onHero, p.hero), 'name on hero': (p.trim[0], p.hero), //
+          for (final (n, c) in [('card', p.card), ('sheet', p.sheet)]) ...{
+            '$n text': (p.text, c), '$n muted': (p.textMuted, c), '$n faint': (p.textFaint, c), '$n accentText': (p.accentText, c), //
+            '$n danger': (p.danger, c), '$n up': (p.up, c), '$n down': (p.down, c),
+          },
         };
         pairs.forEach((k, v) => expect(_contrast(v.$1, v.$2), greaterThanOrEqualTo(4.5), reason: '${theme.name} ${mode.name} $k'));
       }

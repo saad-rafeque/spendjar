@@ -149,7 +149,8 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
             extendBody: true,
             // The strip keeps scrolled content out from behind the clock and
             // status icons, and joins up with each page's header.
-            body: Column(children: [
+            // A builder, because inside the body the bottom padding includes the nav bar.
+            body: Builder(builder: (context) => Column(children: [
               ColoredBox(color: p.hero, child: SizedBox(width: double.infinity, height: MediaQuery.paddingOf(context).top)),
               Expanded(
                 child: MediaQuery.removePadding(
@@ -164,7 +165,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
                   ]),
                 ),
               ),
-            ]),
+            ])),
             floatingActionButton: _tab == 4 || typing ? null : const _AddButton(),
             // A real bottom bar: the keyboard covers it and messages sit above it.
             bottomNavigationBar: SafeArea(
