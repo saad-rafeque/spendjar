@@ -14,6 +14,7 @@ import 'expense_form.dart';
 import 'expenses.dart';
 import 'history.dart';
 import 'home.dart';
+import 'motion.dart';
 import 'settings.dart';
 import 'update_sheet.dart';
 
@@ -142,31 +143,50 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
       },
       child: AnnotatedRegion<SystemUiOverlayStyle>(
         value: overlayStyle(p),
-        child: Atmosphere(
+        child: Backdrop(
           child: Scaffold(
             backgroundColor: Colors.transparent,
             extendBody: true,
-            // Keeps scrolled content out from behind the clock and status icons.
-            body: SafeArea(bottom: false, child: IndexedStack(index: _tab, children: [
-              HomeScreen(onSeeAll: () => _select(1)),
-              const ExpensesScreen(),
-              const AnalyticsScreen(),
-              const HistoryScreen(),
-              const SettingsScreen(),
-            ])),
-            floatingActionButton: _tab == 4 || typing ? null : _AddButton(onTap: () => openExpenseForm(context)),
+            // The strip keeps scrolled content out from behind the clock and
+            // status icons, and joins up with each page's header.
+            body: Column(children: [
+              ColoredBox(color: p.hero, child: SizedBox(width: double.infinity, height: MediaQuery.paddingOf(context).top)),
+              Expanded(
+                child: MediaQuery.removePadding(
+                  context: context,
+                  removeTop: true,
+                  child: TabSlider(index: _tab, color: p.bg, children: [
+                    HomeScreen(onSeeAll: () => _select(1)),
+                    const ExpensesScreen(),
+                    const AnalyticsScreen(),
+                    const HistoryScreen(),
+                    const SettingsScreen(),
+                  ]),
+                ),
+              ),
+            ]),
+            floatingActionButton: _tab == 4 || typing ? null : const _AddButton(),
             // A real bottom bar: the keyboard covers it and messages sit above it.
             bottomNavigationBar: SafeArea(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
-                child: Glass(
-                  strong: true,
-                  radius: 26,
-                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-                  child: Row(children: [
-                    for (final (i, (icon, label)) in _tabs.indexed)
-                      Expanded(child: _NavItem(icon: icon, label: label, selected: i == _tab, onTap: () => _select(i))),
-                  ]),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(33),
+                    boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: p.dark ? 0.4 : 0.12), blurRadius: 20, offset: const Offset(0, 6))],
+                  ),
+                  child: Panel(
+                    strong: true,
+                    radius: 33,
+                    padding: const EdgeInsets.all(4),
+                    child: Stack(children: [
+                      Positioned.fill(child: _NavThumb(index: _tab, count: _tabs.length)),
+                      Row(children: [
+                        for (final (i, (icon, label)) in _tabs.indexed)
+                          Expanded(child: _NavItem(icon: icon, label: label, selected: i == _tab, onTap: () => _select(i))),
+                      ]),
+                    ]),
+                  ),
                 ),
               ),
             ),
@@ -175,6 +195,58 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
       ),
     );
   }
+}
+
+/// The highlight behind the selected tab. It stretches towards the new tab
+/// and snaps together there, like a drop of liquid.
+class _NavThumb extends StatefulWidget {
+  const _NavThumb({required this.index, required this.count});
+  final int index;
+  final int count;
+
+  @override
+  State<_NavThumb> createState() => _NavThumbState();
+}
+
+class _NavThumbState extends State<_NavThumb> with SingleTickerProviderStateMixin {
+  late final _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 460), value: 1);
+  late double _from = widget.index.toDouble();
+
+  @override
+  void didUpdateWidget(_NavThumb old) {
+    super.didUpdateWidget(old);
+    if (old.index == widget.index) return;
+    _from = old.index.toDouble();
+    stillMotion(context) ? _c.value = 1 : _c.forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) => AnimatedBuilder(
+      animation: _c,
+      builder: (context, _) {
+        final w = box.maxWidth / widget.count, to = widget.index.toDouble();
+        final fast = _from + (to - _from) * Curves.easeOutQuart.transform(_c.value);
+        final slow = _from + (to - _from) * Curves.easeInOutCubic.transform(_c.value);
+        final left = to > _from ? slow : fast, right = to > _from ? fast : slow;
+        return Stack(children: [
+          Positioned(
+            left: left * w,
+            width: (right - left + 1) * w,
+            top: 0,
+            bottom: 0,
+            child: DecoratedBox(decoration: BoxDecoration(color: context.palette.accent, borderRadius: BorderRadius.circular(29))),
+          ),
+        ]);
+      },
+    ),
+  );
 }
 
 class _NavItem extends StatelessWidget {
@@ -187,14 +259,15 @@ class _NavItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final color = selected ? p.text : p.textFaint;
+    final color = selected ? p.onAccent : p.textMuted;
+    final quick = Duration(milliseconds: stillMotion(context) ? 0 : 320);
     return Semantics(
       selected: selected,
       button: true,
       label: label,
       excludeSemantics: true,
       child: InkWell(
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(29),
         onTap: () {
           HapticFeedback.selectionClick();
           onTap();
@@ -202,16 +275,16 @@ class _NavItem extends StatelessWidget {
         child: SizedBox(
           height: 58,
           child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-            AnimatedContainer(
-              duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 200),
-              curve: Curves.easeOut,
-              width: 44,
-              height: 28,
-              decoration: BoxDecoration(
-                color: selected ? p.accent.withValues(alpha: p.dark ? 0.16 : 0.45) : Colors.transparent,
-                borderRadius: BorderRadius.circular(14),
+            AnimatedSlide(
+              offset: Offset(0, selected ? -0.06 : 0.04),
+              duration: quick,
+              curve: springy,
+              child: AnimatedScale(
+                scale: selected ? 1.12 : 1,
+                duration: quick,
+                curve: springy,
+                child: Icon(icon, size: 21, color: color),
               ),
-              child: Icon(icon, size: 20, color: selected && p.dark ? p.accent : color),
             ),
             const SizedBox(height: 3),
             Text(
@@ -221,11 +294,7 @@ class _NavItem extends StatelessWidget {
               softWrap: false,
               // Like Material's own navigation bar: the label can't grow with the bar's fixed height.
               textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.15),
-              style: context.text.labelSmall!.copyWith(
-                fontSize: 11,
-                color: color,
-                fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-              ),
+              style: context.text.labelSmall!.copyWith(fontSize: 11, color: color, fontWeight: selected ? FontWeight.w700 : FontWeight.w500),
             ),
           ]),
         ),
@@ -234,29 +303,36 @@ class _NavItem extends StatelessWidget {
   }
 }
 
+/// The + button: a scalloped coin that the form grows out of.
 class _AddButton extends StatelessWidget {
-  const _AddButton({required this.onTap});
-  final VoidCallback onTap;
+  const _AddButton();
 
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
+    const shape = StarBorder.polygon(sides: 10, pointRounding: 0.75);
     return Semantics(
       button: true,
       label: 'Add expense',
       excludeSemantics: true,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: p.dark ? 0.45 : 0.15), blurRadius: 18, offset: const Offset(0, 6))],
+      child: Entrance(
+        duration: const Duration(milliseconds: 600),
+        builder: (_, t, child) => Transform.rotate(
+          angle: (1 - swift.transform(t)) * -2.4,
+          child: Transform.scale(scale: springy.transform(t), child: child),
         ),
-        child: Material(
-          color: p.accent,
-          shape: const CircleBorder(),
-          child: InkWell(
-            customBorder: const CircleBorder(),
-            onTap: onTap,
-            child: SizedBox(width: 58, height: 58, child: Icon(LucideIcons.plus, color: p.onAccent, size: 26)),
+        child: Squish(
+          scale: 0.86,
+          child: Material(
+            color: p.accent,
+            elevation: 6,
+            shadowColor: Colors.black.withValues(alpha: 0.5),
+            shape: shape,
+            child: InkWell(
+              customBorder: shape,
+              onTap: () => openExpenseForm(context),
+              child: SizedBox(width: 66, height: 66, child: Icon(LucideIcons.plus, color: p.onAccent, size: 28)),
+            ),
           ),
         ),
       ),

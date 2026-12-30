@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 
+import '../core/brand.dart';
 import '../core/theme.dart';
 import '../data/models.dart';
 import '../state/app_state.dart';
+import 'coins.dart';
 import 'settings.dart' show showRestoreSheet;
 import 'widgets.dart';
 
@@ -49,19 +51,30 @@ class _OnboardingState extends State<Onboarding> {
   Widget build(BuildContext context) {
     final p = context.palette;
     final currency = _currency ?? AppScope.of(context).settings.currencyCode;
-    return Atmosphere(
+    return Backdrop(
       child: Scaffold(
         backgroundColor: Colors.transparent,
-        body: SafeArea(
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(gutter + 4, 40, gutter + 4, 24),
+        body: ListView(
+            padding: EdgeInsets.zero,
             children: [
-              Image.asset('assets/logo.png', width: 52, height: 52, alignment: Alignment.centerLeft, color: context.palette.dark ? null : context.palette.accentText, semanticLabel: 'LifeSync logo'),
-              const SizedBox(height: 28),
-              Text('A calm record of\nwhere your money goes.', style: context.text.headlineMedium),
-              const SizedBox(height: 12),
+              HeroHeader(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Padding(
+                    padding: EdgeInsets.fromLTRB(gutter + 4, MediaQuery.paddingOf(context).top + 24, gutter + 4, 0),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(appName, style: context.text.titleLarge!.copyWith(color: p.trim[0])),
+                      const SizedBox(height: 10),
+                      Text('See where your\nmoney goes.', style: context.text.displaySmall!.copyWith(color: p.onHero)),
+                    ]),
+                  ),
+                  const CoinPile(expenses: [], decoration: true, height: 170),
+                ]),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(gutter + 4, 22, gutter + 4, 24),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text('Two quick choices and you can record your first expense.', style: context.text.bodyLarge!.copyWith(color: p.textMuted)),
-              const SizedBox(height: 36),
+              const SizedBox(height: 26),
               Text('Currency', style: context.text.titleSmall),
               const SizedBox(height: 12),
               Wrap(
@@ -73,7 +86,7 @@ class _OnboardingState extends State<Onboarding> {
                 ],
               ),
               const SizedBox(height: 32),
-              Glass(
+              Panel(
                 padding: const EdgeInsets.symmetric(vertical: 6),
                 child: Column(
                   children: [
@@ -104,8 +117,9 @@ class _OnboardingState extends State<Onboarding> {
                 alignment: Alignment.centerLeft,
                 child: TextButton(onPressed: _restore, child: const Text('Have a backup? Restore it')),
               ),
+                ]),
+              ),
             ],
-          ),
         ),
         bottomNavigationBar: SafeArea(
           child: Padding(

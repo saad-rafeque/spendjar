@@ -5,11 +5,13 @@ import '../core/format.dart';
 import '../core/theme.dart';
 import '../data/models.dart';
 import '../state/app_state.dart';
+import 'coins.dart';
 import 'expense_form.dart';
+import 'motion.dart';
 import 'widgets.dart';
 
 Future<void> showExpenseDetail(BuildContext context, Expense expense) =>
-    showGlassSheet(context, (_) => _ExpenseDetail(expense));
+    showAppSheet(context, (_) => _ExpenseDetail(expense));
 
 class _ExpenseDetail extends StatelessWidget {
   const _ExpenseDetail(this.expense);
@@ -63,21 +65,28 @@ class _ExpenseDetail extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(24, 20, 24, 16),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          CategoryBadge(cat, size: 44),
+          Entrance(
+            duration: const Duration(milliseconds: 700),
+            builder: (_, t, child) => Transform.rotate(angle: (1 - swift.transform(t)) * -5, child: Transform.scale(scale: springy.transform(t), child: child)),
+            child: FlipCoin(cat, size: 60),
+          ),
           const SizedBox(width: 14),
           Expanded(child: Text(expense.title, style: context.text.titleLarge)),
         ]),
         const SizedBox(height: 20),
-        Text(fmt.money(expense.amount), style: context.text.displaySmall),
+        FitText(fmt.money(expense.amount), rolling: true, style: context.text.displaySmall),
         const SizedBox(height: 18),
         const Divider(),
-        for (final (label, value) in rows)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 11),
-            child: Row(children: [
-              SizedBox(width: 104, child: Text(label, style: context.text.labelMedium)),
-              Expanded(child: Text(value, style: context.text.bodyMedium)),
-            ]),
+        for (final (i, (label, value)) in rows.indexed)
+          Rise(
+            order: i + 1,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 11),
+              child: Row(children: [
+                SizedBox(width: 104, child: Text(label, style: context.text.labelMedium)),
+                Expanded(child: Text(value, style: context.text.bodyMedium)),
+              ]),
+            ),
           ),
         if (expense.notes != null) ...[
           const Divider(),
@@ -97,7 +106,7 @@ class _ExpenseDetail extends StatelessWidget {
                 foregroundColor: p.danger,
                 minimumSize: const Size.fromHeight(52),
                 side: BorderSide(color: p.danger.withValues(alpha: 0.4)),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                shape: const StadiumBorder(),
               ),
             ),
           ),

@@ -9,6 +9,7 @@ import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:timezone/data/latest_all.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
+import '../core/brand.dart';
 import '../data/models.dart';
 
 /// Daily expense reminder, scheduled with the OS so it fires while the app is closed.
@@ -161,7 +162,7 @@ class Reminders {
         scheduledDate: _next(day, s.reminderHour, s.reminderMinute),
         notificationDetails: details,
         androidScheduleMode: exact ? AndroidScheduleMode.exactAllowWhileIdle : AndroidScheduleMode.inexactAllowWhileIdle,
-        title: 'LifeSync',
+        title: appName,
         body: s.reminderMessage,
         payload: _payload,
         matchDateTimeComponents: DateTimeComponents.dayOfWeekAndTime,

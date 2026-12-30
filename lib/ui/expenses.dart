@@ -28,7 +28,7 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
   }
 
   Future<void> _openFilters() async {
-    final f = await showGlassSheet<ExpenseFilter>(context, (_) => _FilterSheet(_filter));
+    final f = await showAppSheet<ExpenseFilter>(context, (_) => _FilterSheet(_filter));
     if (f != null) setState(() => _filter = f);
   }
 
@@ -46,15 +46,8 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
     return CustomScrollView(
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       slivers: [
-        SliverSafeArea(
-          bottom: false,
-          sliver: SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(gutter, 18, gutter, 14),
-              child: Text('Expenses', style: context.text.headlineMedium),
-            ),
-          ),
-        ),
+        const SliverToBoxAdapter(child: TabHeader('Expenses')),
+        const SliverToBoxAdapter(child: SizedBox(height: 18)),
         SliverToBoxAdapter(
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: gutter),

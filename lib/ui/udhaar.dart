@@ -2,11 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../core/brand.dart';
 import '../core/format.dart';
 import '../core/theme.dart';
 import '../data/models.dart';
 import '../domain/analytics.dart';
 import '../state/app_state.dart';
+import 'motion.dart';
 import 'widgets.dart';
 
 Future<void> openUdhaar(BuildContext context) =>
@@ -38,14 +40,14 @@ class HomeUdhaar extends StatelessWidget {
       if (t.iOwe > 0) 'You owe ${fmt.money(t.iOwe)}',
     ];
     return Padding(
-      padding: const EdgeInsets.only(top: 18),
-      child: InkWell(
+      padding: const EdgeInsets.fromLTRB(gutter - 4, 18, gutter - 4, 0),
+      child: Squish(scale: 0.97, child: Panel(child: InkWell(
         onTap: () => openUdhaar(context),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: gutter, vertical: 12),
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
           child: Row(
             children: [
-              Icon(LucideIcons.handCoins, size: 20, color: p.accentText),
+              Icon(LucideIcons.handCoins, size: 26, color: p.accentText),
               const SizedBox(width: 14),
               Expanded(
                 child: Column(
@@ -69,7 +71,7 @@ class HomeUdhaar extends StatelessWidget {
             ],
           ),
         ),
-      ),
+      ))),
     );
   }
 }
@@ -82,7 +84,7 @@ class UdhaarScreen extends StatelessWidget {
     final app = AppScope.of(context);
     final people = personBalances(app.debts);
     final t = debtTotals(app.debts);
-    return Atmosphere(
+    return Backdrop(
       child: Scaffold(
         backgroundColor: Colors.transparent,
         appBar: AppBar(
@@ -96,7 +98,7 @@ class UdhaarScreen extends StatelessWidget {
                 children: [
                   EmptyState(
                     title: 'No udhaar yet',
-                    body: 'Record money you lend or borrow. LifeSync keeps the balance for each person. It is not counted as spending.',
+                    body: 'Record money you lend or borrow. $appName keeps the balance for each person. It is not counted as spending.',
                     action: 'Add entry',
                     onAction: () => showDebtEditor(context),
                   ),
@@ -216,7 +218,7 @@ class PersonScreen extends StatelessWidget {
     final p = personBalances(app.debts).where((x) => personKey(x.name) == person).firstOrNull;
     if (p == null) {
       // The last entry was deleted, or renamed to someone else.
-      return Atmosphere(
+      return Backdrop(
         child: Scaffold(
           backgroundColor: Colors.transparent,
           appBar: AppBar(),
@@ -224,7 +226,7 @@ class PersonScreen extends StatelessWidget {
         ),
       );
     }
-    return Atmosphere(
+    return Backdrop(
       child: Scaffold(
         backgroundColor: Colors.transparent,
         appBar: AppBar(title: Text(p.name)),
@@ -309,7 +311,7 @@ class PersonScreen extends StatelessWidget {
 }
 
 Future<void> showDebtEditor(BuildContext context, {Debt? entry, String? person, bool gave = true}) =>
-    showGlassSheet(context, (_) => _DebtEditor(entry: entry, person: person, gave: gave));
+    showAppSheet(context, (_) => _DebtEditor(entry: entry, person: person, gave: gave));
 
 class _DebtEditor extends StatefulWidget {
   const _DebtEditor({this.entry, this.person, required this.gave});

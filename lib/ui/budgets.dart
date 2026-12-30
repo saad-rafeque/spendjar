@@ -2,11 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../core/brand.dart';
 import '../core/format.dart';
 import '../core/theme.dart';
 import '../data/models.dart';
 import '../domain/analytics.dart';
 import '../state/app_state.dart';
+import 'motion.dart';
 import 'widgets.dart';
 
 Future<void> openBudgets(BuildContext context) =>
@@ -44,10 +46,7 @@ class BudgetBar extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        ClipRRect(
-          borderRadius: BorderRadius.circular(3),
-          child: LinearProgressIndicator(value: status.share.clamp(0, 1), minHeight: 6, backgroundColor: p.hairline, color: color),
-        ),
+        Meter(status.share, color: color),
         const SizedBox(height: 6),
         // Long amounts and large text move to a second line.
         SizedBox(
@@ -88,21 +87,47 @@ class HomeBudgets extends StatelessWidget {
           trailing: TextButton(onPressed: () => openBudgets(context), child: Text(list.length > 3 ? 'All ${list.length}' : 'Manage')),
           padding: const EdgeInsets.fromLTRB(gutter, 24, gutter - 8, 2),
         ),
-        for (final s in list.take(3))
-          InkWell(
-            onTap: () => openBudgets(context),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: gutter, vertical: 8),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(app.categoryName(s.categoryId), style: context.text.bodyMedium),
-                  const SizedBox(height: 7),
-                  BudgetBar(s),
-                ],
-              ),
-            ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: gutter - 4),
+          child: Column(
+            children: [
+              for (final (i, s) in list.take(3).indexed)
+                Rise(
+                  order: i,
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Squish(
+                      scale: 0.97,
+                      child: Panel(
+                        child: InkWell(
+                          onTap: () => openBudgets(context),
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(14, 14, 18, 14),
+                            child: Row(
+                              children: [
+                                CategoryBadge(app.category(s.categoryId), size: 46),
+                                const SizedBox(width: 14),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(app.categoryName(s.categoryId), style: context.text.titleSmall),
+                                      const SizedBox(height: 6),
+                                      BudgetBar(s),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
           ),
+        ),
       ],
     );
   }
@@ -124,7 +149,7 @@ class BudgetsScreen extends StatelessWidget {
       for (final c in app.categories)
         if (!statuses.containsKey(c.id)) c,
     ];
-    return Atmosphere(
+    return Backdrop(
       child: Scaffold(
         backgroundColor: Colors.transparent,
         appBar: AppBar(title: const Text('Monthly budgets')),
@@ -134,13 +159,13 @@ class BudgetsScreen extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.fromLTRB(gutter, 0, gutter, 12),
               child: Text(
-                'Set a limit for ${fmt.month(now)} and every month after. LifeSync alerts you at ${(budgetWarnAt * 100).round()}% and when you go over.',
+                'Set a limit for ${fmt.month(now)} and every month after. $appName alerts you at ${(budgetWarnAt * 100).round()}% and when you go over.',
                 style: context.text.bodySmall,
               ),
             ),
             for (final c in cats)
               InkWell(
-                onTap: () => showGlassSheet(context, (_) => _BudgetEditor(c, app.budgets.where((b) => b.categoryId == c.id).firstOrNull)),
+                onTap: () => showAppSheet(context, (_) => _BudgetEditor(c, app.budgets.where((b) => b.categoryId == c.id).firstOrNull)),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: gutter, vertical: 12),
                   child: Row(

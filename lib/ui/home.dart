@@ -1,13 +1,16 @@
 import 'package:flutter/material.dart';
 
+import '../core/brand.dart';
 import '../core/format.dart';
 import '../core/theme.dart';
 import '../domain/analytics.dart';
 import '../state/app_state.dart';
 import 'budgets.dart';
 import 'charts.dart';
+import 'coins.dart';
 import 'expense_form.dart';
 import 'history.dart';
+import 'motion.dart';
 import 'udhaar.dart';
 import 'widgets.dart';
 
@@ -35,67 +38,68 @@ class HomeScreen extends StatelessWidget {
     );
     final recent = app.expenses.take(6).toList();
     final todayIndex = now.day - 1;
+    final label = context.text.labelLarge!.copyWith(fontSize: 15, fontWeight: FontWeight.w600, color: p.onHero.withValues(alpha: 0.85));
 
     return CustomScrollView(slivers: [
-      SliverSafeArea(
-        bottom: false,
-        sliver: SliverToBoxAdapter(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(gutter, 14, gutter, 18),
-            child: Row(children: [
-              Image.asset('assets/logo.png', width: 26, height: 26, color: p.dark ? null : p.accentText, semanticLabel: 'LifeSync'),
-              const SizedBox(width: 10),
-              Text('LifeSync', style: context.text.titleMedium),
-              const SizedBox(width: 12),
-              Expanded(child: FitText(fmt.month(now), style: context.text.labelMedium, alignment: Alignment.centerRight)),
-            ]),
-          ),
-        ),
-      ),
-      // The month at a glance: the one glass surface on this screen.
       SliverToBoxAdapter(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: gutter - 4),
-          child: Glass(
-            radius: 28,
-            padding: const EdgeInsets.fromLTRB(22, 22, 22, 20),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Spent in ${fmt.monthName(now)}', style: context.text.labelMedium),
-              const SizedBox(height: 6),
-              Semantics(
-                label: 'Spent this month: ${fmt.money(s.total)}',
-                excludeSemantics: true,
-                child: FitText(fmt.money(s.total), style: context.text.displaySmall),
-              ),
-              const SizedBox(height: 8),
-              if (s.count > 0)
-                Delta(cmp.pct, suffix: 'vs same point in ${fmt.monthName(addMonths(now, -1))}'),
-              const SizedBox(height: 18),
-              Bars(
-                values: [for (final d in days) d.total],
-                axisLabels: [for (final d in days) d.day.day == 1 || d.day.day % 7 == 1 ? '${d.day.day}' : ''],
-                tipTitles: [for (final d in days) fmt.dayShort(d.day)],
-                highlight: todayIndex,
-                futureFrom: todayIndex + 1,
-                height: 96,
-                axis: false,
-              ),
-              const SizedBox(height: 16),
-              Divider(color: p.hairline),
-              const SizedBox(height: 16),
-              StatRow([
-                Stat('Average / day', fmt.money(s.avgPerDay.round())),
-                Stat('Expenses', '${s.count}'),
-                Stat(
-                  'Highest day',
-                  s.highestDay == null ? '–' : fmt.money(s.highestDay!.total),
-                  detail: s.highestDay == null ? null : fmt.dayShort(s.highestDay!.day),
+        child: HeroHeader(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(gutter, 8, gutter, 0),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(children: [
+                  Text(appName, style: context.text.titleLarge!.copyWith(color: p.trim[0])),
+                  const SizedBox(width: 12),
+                  Expanded(child: FitText(fmt.month(now), style: label, alignment: Alignment.centerRight)),
+                ]),
+                const SizedBox(height: 18),
+                Text('Spent in ${fmt.monthName(now)}', style: label),
+                Semantics(
+                  label: 'Spent this month: ${fmt.money(s.total)}',
+                  excludeSemantics: true,
+                  child: FitText(fmt.money(s.total), rolling: true, style: context.text.displaySmall!.copyWith(fontSize: 58, color: p.onHero)),
                 ),
+                if (s.count > 0)
+                  Delta(cmp.pct, suffix: 'vs same point in ${fmt.monthName(addMonths(now, -1))}', style: label, color: p.onHero),
               ]),
-            ]),
-          ),
+            ),
+            if (s.count > 0) CoinPile(expenses: inPeriod(app.expenses, month), height: 150) else const SizedBox(height: 28),
+          ]),
         ),
       ),
+      if (s.count > 0)
+        SliverToBoxAdapter(
+          child: Rise(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(gutter - 4, 16, gutter - 4, 0),
+              child: Panel(
+                radius: 28,
+                padding: const EdgeInsets.fromLTRB(20, 20, 20, 18),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Bars(
+                    values: [for (final d in days) d.total],
+                    axisLabels: [for (final d in days) d.day.day == 1 || d.day.day % 7 == 1 ? '${d.day.day}' : ''],
+                    tipTitles: [for (final d in days) fmt.dayShort(d.day)],
+                    highlight: todayIndex,
+                    futureFrom: todayIndex + 1,
+                    height: 110,
+                    axis: false,
+                  ),
+                  const SizedBox(height: 18),
+                  StatRow([
+                    Stat('Average / day', fmt.money(s.avgPerDay.round())),
+                    Stat('Expenses', '${s.count}'),
+                    Stat(
+                      'Highest day',
+                      s.highestDay == null ? '–' : fmt.money(s.highestDay!.total),
+                      detail: s.highestDay == null ? null : fmt.dayShort(s.highestDay!.day),
+                    ),
+                  ]),
+                ]),
+              ),
+            ),
+          ),
+        ),
       const SliverToBoxAdapter(child: HomeBudgets()),
       const SliverToBoxAdapter(child: HomeUdhaar()),
       if (insights.isNotEmpty) ...[
@@ -133,7 +137,9 @@ class HomeScreen extends StatelessWidget {
           ),
         )
       else
-        SliverList.list(children: [for (final e in recent) ExpenseRow(e, showDay: true)]),
+        SliverList.list(children: [
+          for (final (i, e) in recent.indexed) Rise(key: ValueKey(e.id), order: i, child: ExpenseRow(e, showDay: true)),
+        ]),
       if (recent.isNotEmpty)
         SliverToBoxAdapter(
           child: Padding(

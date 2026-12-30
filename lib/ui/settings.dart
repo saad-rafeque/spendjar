@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../core/brand.dart';
 import '../core/format.dart';
 import '../core/theme.dart';
 import '../data/models.dart';
@@ -13,6 +14,7 @@ import '../services/native.dart';
 import '../services/updater.dart';
 import '../state/app_state.dart';
 import 'budgets.dart';
+import 'motion.dart';
 import 'udhaar.dart';
 import 'update_sheet.dart';
 import 'widgets.dart';
@@ -30,10 +32,7 @@ class SettingsScreen extends StatelessWidget {
     return ListView(
       padding: EdgeInsets.only(top: MediaQuery.paddingOf(context).top, bottom: navClearance(context)),
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(gutter, 18, gutter, 0),
-          child: Text('Settings', style: context.text.headlineMedium),
-        ),
+        const TabHeader('Settings'),
         const SectionLabel('Appearance'),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: gutter),
@@ -45,7 +44,7 @@ class SettingsScreen extends StatelessWidget {
               AppThemeMode.light => 'Light',
               AppThemeMode.dark => 'Dark',
             },
-            onSelected: (m) => app.updateSettings(s.copyWith(themeMode: m)),
+            onSelected: (m) => ThemeReveal.run(context, () => app.updateSettings(s.copyWith(themeMode: m))),
           ),
         ),
         const SizedBox(height: 14),
@@ -54,7 +53,7 @@ class SettingsScreen extends StatelessWidget {
           builder: (context, wallpaper, _) => _ThemePicker(
             selected: s.colorTheme,
             wallpaper: wallpaper,
-            onSelected: (c) => app.updateSettings(s.copyWith(colorTheme: c)),
+            onSelected: (swatch, c) => ThemeReveal.run(swatch, () => app.updateSettings(s.copyWith(colorTheme: c))),
           ),
         ),
         const SectionLabel('Currency'),
@@ -77,7 +76,7 @@ class SettingsScreen extends StatelessWidget {
             if (on && !await app.reminders.requestPermission()) {
               if (context.mounted) {
                 ScaffoldMessenger.of(context)
-                    .showSnackBar(const SnackBar(content: Text('Notifications are blocked. Allow them for LifeSync in system settings.')));
+                    .showSnackBar(const SnackBar(content: Text('Notifications are blocked. Allow them for $appName in system settings.')));
               }
               return;
             }
@@ -123,7 +122,7 @@ class SettingsScreen extends StatelessWidget {
             title: 'Message',
             value: s.reminderMessage,
             onTap: () async {
-              final m = await showGlassSheet<String>(
+              final m = await showAppSheet<String>(
                 context,
                 (ctx) => ListView(
                   shrinkWrap: true,
@@ -181,7 +180,7 @@ class SettingsScreen extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(gutter, 10, gutter, 0),
           child: Text(
             'Your expenses are stored only on this device. Turn on automatic backup and pick a folder in your '
-            'phone storage (e.g. Documents/LifeSync): LifeSync saves a copy there every day you make changes, and the '
+            'phone storage (e.g. Documents/$appName): $appName saves a copy there every day you make changes, and the '
             'folder survives uninstalling. To keep a copy in Google Drive, export a JSON backup and share it to Drive.',
             style: context.text.bodySmall,
           ),
@@ -191,7 +190,7 @@ class SettingsScreen extends StatelessWidget {
           listenable: app.updater,
           builder: (context, _) => _Row(
             icon: LucideIcons.info,
-            title: 'LifeSync',
+            title: appName,
             value: app.updater.available != null
                 ? 'Update to ${app.updater.available!.version}'
                 : Native.version.isEmpty
@@ -225,7 +224,7 @@ class SettingsScreen extends StatelessWidget {
 
   Future<void> _backupOptions(BuildContext context) async {
     final app = AppScope.read(context);
-    final change = await showGlassSheet<bool>(
+    final change = await showAppSheet<bool>(
       context,
       (ctx) => Padding(
         padding: const EdgeInsets.symmetric(vertical: 12),
@@ -236,7 +235,7 @@ class SettingsScreen extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.fromLTRB(24, 8, 24, 8),
                 child: Text(
-                  'The last backup could not be written. The folder may have been moved or deleted, or LifeSync lost access to it. Choose it again.',
+                  'The last backup could not be written. The folder may have been moved or deleted, or $appName lost access to it. Choose it again.',
                   style: ctx.text.bodyMedium!.copyWith(color: ctx.palette.danger),
                 ),
               ),
@@ -285,7 +284,7 @@ Future<String?> chooseBackupFolder(BuildContext context) async {
   return folder;
 }
 
-Future<void> showRestoreSheet(BuildContext context) => showGlassSheet(context, (_) => const _RestoreSheet());
+Future<void> showRestoreSheet(BuildContext context) => showAppSheet(context, (_) => const _RestoreSheet());
 
 class _RestoreSheet extends StatefulWidget {
   const _RestoreSheet();
@@ -417,7 +416,7 @@ class _RestoreSheetState extends State<_RestoreSheet> {
               Text(
                 hasFolder
                     ? 'No backups in your backup folder yet.'
-                    : 'Pick the folder you back up to (e.g. Documents/LifeSync) and LifeSync will list the backups in it.',
+                    : 'Pick the folder you back up to (e.g. Documents/$appName) and $appName will list the backups in it.',
                 style: context.text.bodyMedium,
               ),
             const SizedBox(height: 12),
@@ -492,7 +491,7 @@ class _ThemePicker extends StatelessWidget {
   const _ThemePicker({required this.selected, required this.wallpaper, required this.onSelected});
   final ColorTheme selected;
   final int? wallpaper;
-  final ValueChanged<ColorTheme> onSelected;
+  final void Function(BuildContext swatch, ColorTheme theme) onSelected;
 
   @override
   Widget build(BuildContext context) {
@@ -505,14 +504,14 @@ class _ThemePicker extends StatelessWidget {
         children: [
           for (final t in ColorTheme.values)
             if (t != ColorTheme.wallpaper || wallpaper != null)
-              Semantics(
+              Builder(builder: (swatch) => Semantics(
                 button: true,
                 selected: t == selected,
                 label: '${t.label} theme',
                 excludeSemantics: true,
                 child: InkWell(
                   borderRadius: BorderRadius.circular(14),
-                  onTap: () => onSelected(t),
+                  onTap: () => onSelected(swatch, t),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
                     child: Column(
@@ -528,7 +527,7 @@ class _ThemePicker extends StatelessWidget {
                     ),
                   ),
                 ),
-              ),
+              )),
         ],
       ),
     );
@@ -548,7 +547,7 @@ class _Swatch extends StatelessWidget {
     height: 56,
     alignment: Alignment.center,
     decoration: BoxDecoration(
-      color: palette.scheme.surfaceContainerHigh,
+      color: palette.hero,
       borderRadius: BorderRadius.circular(16),
       border: Border.all(color: ring, width: selected ? 2 : 1),
     ),
@@ -597,7 +596,7 @@ class _DayToggle extends StatelessWidget {
   }
 }
 
-Future<Currency?> pickCurrency(BuildContext context, String current) => showGlassSheet<Currency>(
+Future<Currency?> pickCurrency(BuildContext context, String current) => showAppSheet<Currency>(
   context,
   (ctx) => ListView(
     shrinkWrap: true,
@@ -620,7 +619,7 @@ Future<Currency?> pickCurrency(BuildContext context, String current) => showGlas
 // Export
 // ---------------------------------------------------------------------------
 
-Future<void> showExportSheet(BuildContext context, {Period? initial}) => showGlassSheet(context, (_) => _ExportSheet(initial: initial));
+Future<void> showExportSheet(BuildContext context, {Period? initial}) => showAppSheet(context, (_) => _ExportSheet(initial: initial));
 
 enum _Scope { thisMonth, lastMonth, custom, everything }
 
@@ -794,7 +793,7 @@ class CategoriesScreen extends StatelessWidget {
     for (final e in app.expenses) {
       counts[e.categoryId] = (counts[e.categoryId] ?? 0) + 1;
     }
-    return Atmosphere(
+    return Backdrop(
       child: Scaffold(
         backgroundColor: Colors.transparent,
         appBar: AppBar(
@@ -803,7 +802,7 @@ class CategoriesScreen extends StatelessWidget {
             IconButton(
               tooltip: 'New category',
               icon: const Icon(LucideIcons.plus),
-              onPressed: () => showGlassSheet(context, (_) => const _CategoryEditor()),
+              onPressed: () => showAppSheet(context, (_) => const _CategoryEditor()),
             ),
           ],
         ),
@@ -823,7 +822,7 @@ class CategoriesScreen extends StatelessWidget {
               title: Text(c.name, style: context.text.bodyLarge),
               subtitle: Text('$n ${n == 1 ? 'expense' : 'expenses'}', style: context.text.bodySmall),
               trailing: Icon(LucideIcons.chevronRight, size: 18, color: context.palette.textFaint),
-              onTap: () => showGlassSheet(context, (_) => _CategoryEditor(category: c, expenseCount: n)),
+              onTap: () => showAppSheet(context, (_) => _CategoryEditor(category: c, expenseCount: n)),
             );
           },
         ),

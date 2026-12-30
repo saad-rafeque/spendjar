@@ -1,10 +1,12 @@
 import 'package:flutter/foundation.dart' show SynchronousFuture;
 import 'package:flutter/material.dart';
 
+import 'core/brand.dart';
 import 'core/theme.dart';
 import 'data/models.dart';
 import 'services/native.dart';
 import 'state/app_state.dart';
+import 'ui/motion.dart';
 import 'ui/onboarding.dart';
 import 'ui/shell.dart';
 
@@ -13,11 +15,11 @@ Future<void> main() async {
   await Native.init();
   final state = await AppState.load();
   state.sync(); // widget may still hold data from before an update
-  runApp(AppScope(state: state, child: const LifeSyncApp()));
+  runApp(AppScope(state: state, child: const ExpenseApp()));
 }
 
-class LifeSyncApp extends StatelessWidget {
-  const LifeSyncApp({super.key});
+class ExpenseApp extends StatelessWidget {
+  const ExpenseApp({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -31,18 +33,19 @@ class LifeSyncApp extends StatelessWidget {
   Widget _app(Settings settings, int? wallpaper) {
     Palette palette(Brightness b) => Palette.of(settings.colorTheme, b, wallpaper: wallpaper);
     return MaterialApp(
-      title: 'LifeSync',
+      title: appName,
       debugShowCheckedModeBanner: false,
       localizationsDelegates: const [_MondayFirst()],
       theme: buildTheme(palette(Brightness.light)),
       darkTheme: buildTheme(palette(Brightness.dark)),
+      themeAnimationDuration: Duration.zero, // ThemeReveal does the transition
       themeMode: switch (settings.themeMode) {
         AppThemeMode.system => ThemeMode.system,
         AppThemeMode.light => ThemeMode.light,
         AppThemeMode.dark => ThemeMode.dark,
       },
       // Screens without an app bar (first run) need readable status bar icons too.
-      builder: (context, child) => AnnotatedRegion(value: overlayStyle(context.palette), child: child!),
+      builder: (context, child) => AnnotatedRegion(value: overlayStyle(context.palette), child: ThemeReveal(child: child!)),
       home: settings.onboarded ? const Shell() : const Onboarding(),
     );
   }

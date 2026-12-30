@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../core/brand.dart';
 import '../core/theme.dart';
 import '../services/native.dart';
 import '../services/updater.dart';
@@ -15,7 +16,7 @@ Future<void> showUpdateSheet(BuildContext context) async {
   final updater = AppScope.read(context).updater;
   if (updater.available == null || _open) return;
   _open = true; // cleared when the sheet is disposed
-  await showGlassSheet(context, (_) => _UpdateSheet(updater));
+  await showAppSheet(context, (_) => _UpdateSheet(updater));
 }
 
 class _UpdateSheet extends StatefulWidget {
@@ -48,7 +49,7 @@ class _UpdateSheetState extends State<_UpdateSheet> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('LifeSync ${u.version} is available', style: context.text.titleLarge),
+            Text('$appName ${u.version} is available', style: context.text.titleLarge),
             const SizedBox(height: 4),
             Text(
               'You have ${Native.version}.${u.size == null ? '' : ' Download size ${(u.size! / 1e6).toStringAsFixed(1)} MB.'}',
@@ -110,7 +111,7 @@ class _UpdateSheetState extends State<_UpdateSheet> {
               ),
             ],
             Text(
-              'Android asks you to confirm, and the first time to allow installs from LifeSync. Your expenses stay as they are.',
+              'Android asks you to confirm, and the first time to allow installs from $appName. Your expenses stay as they are.',
               style: context.text.labelSmall,
             ),
           ],

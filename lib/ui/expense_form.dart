@@ -10,6 +10,8 @@ import '../data/models.dart';
 import '../domain/analytics.dart';
 import '../state/app_state.dart';
 import 'budgets.dart' show announceBudget;
+import 'coins.dart';
+import 'motion.dart';
 import 'widgets.dart';
 
 bool _formOpen = false;
@@ -18,10 +20,12 @@ bool _formOpen = false;
 /// or a reminder never hides a half-typed expense behind a second form.
 Future<void> openExpenseForm(BuildContext context, {Expense? expense, String? categoryId}) async {
   if (_formOpen) return;
+  final from = context.findRenderObject(); // the + button, when that opened it
   _formOpen = true; // cleared when the form is disposed
   await Navigator.of(context, rootNavigator: true).push(
-    MaterialPageRoute(
-      fullscreenDialog: true,
+    RevealRoute(
+      origin: from is RenderBox && from.size.longestSide < 100 ? from.localToGlobal(from.size.center(Offset.zero)) : null,
+      color: context.palette.accent,
       builder: (_) => ExpenseForm(expense: expense, categoryId: categoryId),
     ),
   );
@@ -171,20 +175,22 @@ class _ExpenseFormState extends State<ExpenseForm> {
     final p = context.palette;
     final today = dayOf(DateTime.now());
     // Long amounts shrink so every digit stays visible.
-    final roomFor = 9 / MediaQuery.textScalerOf(context).scale(1);
-    final double amountSize = 46.0 * math.min(1.0, roomFor / math.max(1, _amount.text.length)).toDouble();
+    final roomFor = 8 / MediaQuery.textScalerOf(context).scale(1);
+    final double amountSize = 54.0 * math.min(1.0, roomFor / math.max(1, _amount.text.length)).toDouble();
     final yesterday = addDays(today, -1);
     final suggestions = _editing ? const <(String, String)>[] : _suggestions(app);
 
-    return Atmosphere(
+    return Backdrop(
       child: Scaffold(
         backgroundColor: Colors.transparent,
         appBar: AppBar(
+          toolbarHeight: 60,
+          shape: const Border(), // the amount below continues the header
           leading: IconButton(tooltip: 'Close', icon: const Icon(LucideIcons.x), onPressed: () => Navigator.pop(context)),
           title: Text(_editing ? 'Edit expense' : 'New expense'),
           // Reachable while the keyboard covers the bottom button.
           actions: [
-            TextButton(onPressed: _saving ? null : _save, child: const Text('Save')),
+            TextButton(onPressed: _saving ? null : _save, style: TextButton.styleFrom(foregroundColor: p.onHero), child: const Text('Save')),
             const SizedBox(width: 8),
           ],
         ),
@@ -192,18 +198,18 @@ class _ExpenseFormState extends State<ExpenseForm> {
           padding: const EdgeInsets.only(bottom: 24),
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           children: [
-            const SizedBox(height: 12),
-            // Amount
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: gutter),
+            HeroHeader(child: Padding(
+              padding: const EdgeInsets.fromLTRB(gutter, 10, gutter, 8),
               child: Column(
                 children: [
-                  Text('Amount', style: context.text.labelMedium),
+                  FlipCoin(app.category(_categoryId)),
+                  const SizedBox(height: 8),
+                  Text('Amount', style: context.text.labelMedium!.copyWith(color: p.onHero.withValues(alpha: 0.85))),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
-                      Text(app.settings.currency.symbol, style: context.text.headlineSmall!.copyWith(color: p.textMuted)),
+                      Text(app.settings.currency.symbol, style: context.text.headlineSmall!.copyWith(color: p.onHero.withValues(alpha: 0.85))),
                       const SizedBox(width: 8),
                       Flexible(
                         child: IntrinsicWidth(
@@ -213,12 +219,12 @@ class _ExpenseFormState extends State<ExpenseForm> {
                           textAlign: TextAlign.center,
                           keyboardType: const TextInputType.numberWithOptions(decimal: true),
                           inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))],
-                          style: context.text.displaySmall!.copyWith(fontSize: amountSize),
-                          cursorColor: p.accentText,
+                          style: context.text.displaySmall!.copyWith(fontSize: amountSize, color: p.onHero),
+                          cursorColor: p.trim[0],
                           onChanged: (_) => setState(() => _amountError = null),
                           decoration: InputDecoration(
                             hintText: '0',
-                            hintStyle: context.text.displaySmall!.copyWith(fontSize: 46, color: p.textFaint.withValues(alpha: 0.6)),
+                            hintStyle: context.text.displaySmall!.copyWith(fontSize: 54, color: p.onHero.withValues(alpha: 0.4)),
                             filled: false,
                             border: InputBorder.none,
                             enabledBorder: InputBorder.none,
@@ -237,12 +243,12 @@ class _ExpenseFormState extends State<ExpenseForm> {
                         ? const SizedBox(width: double.infinity)
                         : Padding(
                             padding: const EdgeInsets.only(top: 2),
-                            child: Text(_amountError!, style: context.text.bodySmall!.copyWith(color: p.danger)),
+                            child: Text(_amountError!, style: context.text.labelLarge!.copyWith(fontSize: 15, color: p.trim[0])),
                           ),
                   ),
                 ],
               ),
-            ),
+            )),
             const SizedBox(height: 22),
             // Title
             Padding(

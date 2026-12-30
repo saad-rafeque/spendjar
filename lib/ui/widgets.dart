@@ -6,7 +6,9 @@ import '../core/theme.dart';
 import '../data/models.dart';
 import '../domain/analytics.dart';
 import '../state/app_state.dart';
+import 'coins.dart';
 import 'expense_detail.dart';
+import 'motion.dart';
 
 /// Curated icon set for categories. Keys are stored in the database.
 const categoryIcons = <String, IconData>{
@@ -32,7 +34,7 @@ const categoryIcons = <String, IconData>{
 };
 
 class CategoryBadge extends StatelessWidget {
-  const CategoryBadge(this.category, {super.key, this.size = 38});
+  const CategoryBadge(this.category, {super.key, this.size = 42});
   final Category category;
   final double size;
 
@@ -43,8 +45,8 @@ class CategoryBadge extends StatelessWidget {
       width: size,
       height: size,
       decoration: BoxDecoration(
-        color: c.withValues(alpha: context.palette.dark ? 0.14 : 0.22),
-        borderRadius: BorderRadius.circular(size * 0.32),
+        color: c.withValues(alpha: context.palette.dark ? 0.2 : 0.28),
+        shape: BoxShape.circle,
       ),
       child: Icon(
         categoryIcons[category.icon] ?? LucideIcons.circleEllipsis,
@@ -58,14 +60,22 @@ class CategoryBadge extends StatelessWidget {
 /// One line of text that shrinks instead of wrapping or being cut off. For
 /// amounts, where a missing digit is worse than a smaller one.
 class FitText extends StatelessWidget {
-  const FitText(this.text, {super.key, this.style, this.alignment = Alignment.centerLeft});
+  const FitText(this.text, {super.key, this.style, this.alignment = Alignment.centerLeft, this.rolling = false});
   final String text;
   final TextStyle? style;
   final Alignment alignment;
 
+  /// Digits roll to a new value like a counter.
+  final bool rolling;
+
   @override
-  Widget build(BuildContext context) =>
-      FittedBox(fit: BoxFit.scaleDown, alignment: alignment, child: Text(text, style: style, maxLines: 1, softWrap: false));
+  Widget build(BuildContext context) => FittedBox(
+    fit: BoxFit.scaleDown,
+    alignment: alignment,
+    child: rolling
+        ? RollingText(text, style: DefaultTextStyle.of(context).style.merge(style))
+        : Text(text, style: style, maxLines: 1, softWrap: false),
+  );
 }
 
 /// Space at the end of a scrolling tab, see [navClearance].
@@ -74,6 +84,31 @@ class SliverNavClearance extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SliverToBoxAdapter(child: SizedBox(height: navClearance(context)));
+}
+
+/// A thick rounded progress bar that fills up when it appears or changes.
+class Meter extends StatelessWidget {
+  const Meter(this.value, {super.key, required this.color, this.height = 10});
+  final double value;
+  final Color color;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+    tween: Tween(begin: 0, end: value.clamp(0, 1)),
+    duration: Duration(milliseconds: stillMotion(context) ? 0 : 900),
+    curve: swift,
+    builder: (_, v, _) => ClipRRect(
+      borderRadius: BorderRadius.circular(height / 2),
+      child: LinearProgressIndicator(
+        value: v,
+        minHeight: height,
+        backgroundColor: context.palette.hairline,
+        color: color,
+        borderRadius: BorderRadius.circular(height / 2),
+      ),
+    ),
+  );
 }
 
 class CategoryDot extends StatelessWidget {
@@ -143,7 +178,7 @@ class ExpenseRow extends StatelessWidget {
               ConstrainedBox(
                 constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.42),
                 child: FitText(fmt.money(expense.amount, negative: true),
-                    style: context.text.bodyLarge!.copyWith(fontWeight: FontWeight.w500), alignment: Alignment.centerRight),
+                    style: context.text.titleMedium, alignment: Alignment.centerRight),
               ),
             ],
           ),
@@ -184,7 +219,7 @@ class _Separator extends StatelessWidget {
   const _Separator();
   @override
   Widget build(BuildContext context) => const Padding(
-        padding: EdgeInsets.only(left: gutter + 38 + 14, right: gutter),
+        padding: EdgeInsets.only(left: gutter + 42 + 14, right: gutter),
         child: Divider(),
       );
 }
@@ -277,7 +312,9 @@ class EmptyState extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.fromLTRB(gutter + 12, 48, gutter + 12, 48),
         child: Column(children: [
-          Text(title, style: context.text.titleMedium, textAlign: TextAlign.center),
+          const HoppingCoin(),
+          const SizedBox(height: 18),
+          Text(title, style: context.text.titleLarge, textAlign: TextAlign.center),
           const SizedBox(height: 8),
           Text(body,
               style: context.text.bodyMedium!.copyWith(color: context.palette.textMuted),
@@ -372,9 +409,10 @@ class Pill extends StatelessWidget {
     return Semantics(
       selected: selected,
       button: true,
-      child: Material(
+      child: Squish(child: Material(
         color: selected ? p.accent : p.field,
-        shape: StadiumBorder(side: BorderSide(color: selected ? p.accent : p.hairline)),
+        animateColor: !stillMotion(context),
+        shape: const StadiumBorder(),
         child: InkWell(
           customBorder: const StadiumBorder(),
           onTap: onTap,
@@ -398,12 +436,12 @@ class Pill extends StatelessWidget {
             ),
           ),
         ),
-      ),
+      )),
     );
   }
 }
 
-/// Two-to-four option toggle with a sliding glass thumb.
+/// Two-to-four option toggle with a sliding thumb.
 class Segmented<T> extends StatelessWidget {
   const Segmented({super.key, required this.values, required this.selected, required this.label, required this.onSelected});
   final List<T> values;
@@ -416,24 +454,23 @@ class Segmented<T> extends StatelessWidget {
     final p = context.palette;
     final index = values.indexOf(selected);
     return Container(
-      height: 44,
+      height: 48,
       padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(color: p.field, borderRadius: BorderRadius.circular(14), border: Border.all(color: p.hairline)),
+      decoration: BoxDecoration(color: p.field, borderRadius: BorderRadius.circular(24)),
       child: LayoutBuilder(builder: (context, c) {
         final w = c.maxWidth / values.length;
         return Stack(children: [
           AnimatedPositioned(
-            duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 220),
-            curve: Curves.easeOutCubic,
+            duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 380),
+            curve: springy,
             left: w * index,
             width: w,
             top: 0,
             bottom: 0,
             child: DecoratedBox(
               decoration: BoxDecoration(
-                color: p.dark ? const Color(0x1FFFFFFF) : Colors.white,
-                borderRadius: BorderRadius.circular(10),
-                boxShadow: p.dark ? null : const [BoxShadow(color: Color(0x14000000), blurRadius: 6, offset: Offset(0, 1))],
+                color: p.accent,
+                borderRadius: BorderRadius.circular(20),
               ),
             ),
           ),
@@ -452,7 +489,7 @@ class Segmented<T> extends StatelessWidget {
                         child: FitText(label(v),
                             style: context.text.labelLarge!.copyWith(
                               fontSize: 14,
-                              color: v == selected ? p.text : p.textMuted,
+                              color: v == selected ? p.onAccent : p.textMuted,
                             )),
                       ),
                     ),
@@ -466,8 +503,8 @@ class Segmented<T> extends StatelessWidget {
   }
 }
 
-/// Bottom sheet on strong glass with a drag handle.
-Future<T?> showGlassSheet<T>(BuildContext context, WidgetBuilder builder) {
+/// Bottom sheet with a drag handle.
+Future<T?> showAppSheet<T>(BuildContext context, WidgetBuilder builder) {
   // Or the keyboard comes back when the sheet closes.
   FocusManager.instance.primaryFocus?.unfocus();
   return showModalBottomSheet<T>(
@@ -476,9 +513,12 @@ Future<T?> showGlassSheet<T>(BuildContext context, WidgetBuilder builder) {
       useSafeArea: true,
       backgroundColor: Colors.transparent,
       barrierColor: Colors.black.withValues(alpha: context.palette.dark ? 0.5 : 0.25),
+      sheetAnimationStyle: stillMotion(context)
+          ? AnimationStyle.noAnimation
+          : const AnimationStyle(duration: Duration(milliseconds: 480), curve: swift, reverseDuration: Duration(milliseconds: 240)),
       builder: (ctx) => Padding(
         padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(ctx).bottom),
-        child: Glass(
+        child: Panel(
           strong: true,
           borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
           child: SafeArea(
@@ -500,7 +540,7 @@ Future<T?> showGlassSheet<T>(BuildContext context, WidgetBuilder builder) {
 
 /// Up/down change label with an arrow, so meaning never relies on colour alone.
 class Delta extends StatelessWidget {
-  const Delta(this.pct, {super.key, this.suffix, this.style, this.empty = 'Nothing earlier to compare'});
+  const Delta(this.pct, {super.key, this.suffix, this.style, this.color, this.empty = 'Nothing earlier to compare'});
   final double? pct;
 
   /// Shown when there is no base to compare against.
@@ -508,13 +548,16 @@ class Delta extends StatelessWidget {
   final String? suffix;
   final TextStyle? style;
 
+  /// One colour for up and down, on backgrounds where theirs can't be read.
+  final Color? color;
+
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final base = style ?? context.text.labelMedium!;
+    final base = (style ?? context.text.labelMedium!).copyWith(color: this.color);
     if (pct == null) return Text(empty, style: base);
     final flat = pct!.abs() < 0.5;
-    final color = flat ? p.textMuted : (pct! > 0 ? p.up : p.down);
+    final color = this.color ?? (flat ? p.textMuted : (pct! > 0 ? p.up : p.down));
     return Row(mainAxisSize: MainAxisSize.min, children: [
       if (!flat) Icon(pct! > 0 ? LucideIcons.arrowUpRight : LucideIcons.arrowDownRight, size: 15, color: color),
       if (!flat) const SizedBox(width: 3),

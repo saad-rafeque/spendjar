@@ -7,6 +7,7 @@ import '../core/format.dart';
 import '../core/theme.dart';
 import '../data/models.dart';
 import '../domain/analytics.dart';
+import 'motion.dart';
 import 'widgets.dart';
 
 /// Rounds a chart ceiling up to a readable step (1, 2, 2.5, 5 × 10ⁿ) per gridline.
@@ -95,7 +96,8 @@ class Bars extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final maxY = niceMax(values.fold(0, math.max) / 100);
+    final top = values.fold(0, math.max) / 100;
+    final maxY = axis ? niceMax(top) : math.max(1.0, top * 1.04);
     final interval = maxY / 3;
     final width = (MediaQuery.sizeOf(context).width - 2 * gutter - (axis ? 52 : 40)) / values.length;
     final barW = (width * 0.62).clamp(3.0, 22.0);
@@ -103,8 +105,8 @@ class Bars extends StatelessWidget {
       label: 'Bar chart. ${[for (var i = 0; i < values.length; i++) if (values[i] > 0) '${tipTitles[i]}: ${fmt.money(values[i])}'].join('; ')}',
       child: SizedBox(
         height: height,
-        child: BarChart(
-          duration: _anim(context),
+        child: Entrance(duration: const Duration(milliseconds: 1100), builder: (context, t, _) => BarChart(
+          duration: t < 1 ? Duration.zero : _anim(context),
           BarChartData(
             maxY: maxY,
             alignment: BarChartAlignment.spaceBetween,
@@ -129,7 +131,7 @@ class Bars extends StatelessWidget {
               for (var i = 0; i < values.length; i++)
                 BarChartGroupData(x: i, barRods: [
                   BarChartRodData(
-                    toY: values[i] / 100,
+                    toY: values[i] / 100 * waveAt(t, i, values.length),
                     width: barW,
                     color: futureFrom != null && i >= futureFrom!
                         ? p.chartMuted
@@ -141,7 +143,7 @@ class Bars extends StatelessWidget {
                 ]),
             ],
           ),
-        ),
+        )),
       ),
     );
   }
@@ -173,8 +175,8 @@ class Lines extends StatelessWidget {
       label: 'Line chart of ${series.map((s) => s.name).join(', ')} over ${tipTitles.first} to ${tipTitles.last}.',
       child: SizedBox(
         height: height,
-        child: LineChart(
-          duration: _anim(context),
+        child: Entrance(duration: const Duration(milliseconds: 900), curve: swift, builder: (context, t, _) => LineChart(
+          duration: t < 1 ? Duration.zero : _anim(context),
           LineChartData(
             minY: 0,
             maxY: maxY,
@@ -220,7 +222,7 @@ class Lines extends StatelessWidget {
             lineBarsData: [
               for (final s in series)
                 LineChartBarData(
-                  spots: [for (var i = 0; i < s.values.length; i++) FlSpot(i.toDouble(), s.values[i] / 100)],
+                  spots: [for (var i = 0; i < s.values.length; i++) FlSpot(i.toDouble(), s.values[i] / 100 * t)],
                   isCurved: true,
                   curveSmoothness: 0.22,
                   preventCurveOverShooting: true,
@@ -239,7 +241,7 @@ class Lines extends StatelessWidget {
                 ),
             ],
           ),
-        ),
+        )),
       ),
     );
   }
@@ -264,7 +266,6 @@ class _CategoryBreakdownState extends State<CategoryBreakdown> {
 
   @override
   Widget build(BuildContext context) {
-    final p = context.palette;
     final totals = widget.totals;
     final sum = totals.fold<int>(0, (s, c) => s + c.total);
     final touched = totals.where((c) => c.categoryId == _touched).firstOrNull;
@@ -273,12 +274,12 @@ class _CategoryBreakdownState extends State<CategoryBreakdown> {
       SizedBox(
         height: 200,
         child: Stack(alignment: Alignment.center, children: [
-          PieChart(
-            duration: _anim(context),
+          Entrance(duration: const Duration(milliseconds: 900), curve: swift, builder: (context, t, _) => PieChart(
+            duration: t < 1 ? Duration.zero : _anim(context),
             PieChartData(
-              startDegreeOffset: -90,
+              startDegreeOffset: -90 - 200 * (1 - t),
               sectionsSpace: 2.5,
-              centerSpaceRadius: 70,
+              centerSpaceRadius: 66,
               pieTouchData: PieTouchData(
                 touchCallback: (event, r) {
                   if (!event.isInterestedForInteractions) return;
@@ -292,12 +293,12 @@ class _CategoryBreakdownState extends State<CategoryBreakdown> {
                     value: c.total.toDouble(),
                     color: Color(widget.categoryOf(c.categoryId).color)
                         .withValues(alpha: touched == null || touched == c ? 1 : 0.35),
-                    radius: touched == c ? 24 : 18,
+                    radius: (touched == c ? 30 : 24) * t,
                     showTitle: false,
                   ),
               ],
             ),
-          ),
+          )),
           IgnorePointer(
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               SizedBox(
@@ -334,15 +335,7 @@ class _CategoryBreakdownState extends State<CategoryBreakdown> {
               const SizedBox(height: 7),
               Padding(
                 padding: const EdgeInsets.only(left: 18),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(2),
-                  child: LinearProgressIndicator(
-                    value: c.share,
-                    minHeight: 3,
-                    backgroundColor: p.hairline,
-                    color: Color(widget.categoryOf(c.categoryId).color).withValues(alpha: touched == null || touched == c ? 0.9 : 0.35),
-                  ),
-                ),
+                child: Meter(c.share, height: 8, color: Color(widget.categoryOf(c.categoryId).color).withValues(alpha: touched == null || touched == c ? 1 : 0.35)),
               ),
             ]),
           ),

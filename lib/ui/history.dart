@@ -9,6 +9,7 @@ import '../data/models.dart';
 import '../domain/analytics.dart';
 import '../state/app_state.dart';
 import 'charts.dart';
+import 'motion.dart';
 import 'settings.dart' show showExportSheet;
 import 'widgets.dart';
 
@@ -30,15 +31,8 @@ class _HistoryScreenState extends State<HistoryScreen> {
   @override
   Widget build(BuildContext context) {
     return CustomScrollView(slivers: [
-      SliverSafeArea(
-        bottom: false,
-        sliver: SliverToBoxAdapter(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(gutter, 18, gutter, 14),
-            child: Text('History', style: context.text.headlineMedium),
-          ),
-        ),
-      ),
+      const SliverToBoxAdapter(child: TabHeader('History')),
+        const SliverToBoxAdapter(child: SizedBox(height: 18)),
       SliverToBoxAdapter(
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: gutter),
@@ -79,7 +73,7 @@ class _MonthList extends StatelessWidget {
         itemBuilder: (context, i) {
           final t = totals[i];
           final current = t.month == monthOf(now);
-          return InkWell(
+          return Rise(order: i, child: InkWell(
             onTap: () => openMonth(context, t.month),
             child: Padding(
               padding: const EdgeInsets.fromLTRB(gutter, 16, gutter, 16),
@@ -104,18 +98,10 @@ class _MonthList extends StatelessWidget {
                   Icon(LucideIcons.chevronRight, size: 18, color: p.textFaint),
                 ]),
                 const SizedBox(height: 12),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(2),
-                  child: LinearProgressIndicator(
-                    value: maxTotal == 0 ? 0 : t.total / maxTotal,
-                    minHeight: 3,
-                    backgroundColor: p.hairline,
-                    color: p.chart.withValues(alpha: current ? 1 : 0.6),
-                  ),
-                ),
+                Meter(maxTotal == 0 ? 0 : t.total / maxTotal, color: p.chart.withValues(alpha: current ? 1 : 0.6)),
               ]),
             ),
-          );
+          ));
         },
       ),
     );
@@ -284,7 +270,7 @@ class MonthScreen extends StatelessWidget {
     final cmp = compare(app.expenses, before, after);
     final prevName = fmt.monthName(addMonths(month, -1));
 
-    return Atmosphere(
+    return Backdrop(
       child: Scaffold(
         backgroundColor: Colors.transparent,
         appBar: AppBar(

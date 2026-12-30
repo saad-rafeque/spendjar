@@ -7,6 +7,7 @@ import 'package:flutter/services.dart' show PlatformException;
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
+import '../core/brand.dart';
 import 'native.dart';
 
 /// GitHub repo whose releases are the app's update channel. Change it here
@@ -152,7 +153,7 @@ class Updater extends ChangeNotifier {
         'wrong_signature' =>
           'This update was signed with a different key than your installed app, so Android will not install it. '
               'Please report this to the developer.',
-        'wrong_app' || 'invalid_apk' => 'The downloaded file is not a valid LifeSync update.',
+        'wrong_app' || 'invalid_apk' => 'The downloaded file is not a valid $appName update.',
         'not_newer' => 'The downloaded file is not newer than your installed app.',
         _ => 'The installer could not be opened.',
       });
@@ -199,7 +200,7 @@ class Updater extends ChangeNotifier {
       hash.close();
       if (total != null && got != total) throw const _Damaged();
       if (u.sha256 != null && '$digest' != u.sha256) throw const _Damaged();
-      return await part.rename(p.join(dir.path, 'LifeSync-${u.version.replaceAll(RegExp(r'[^\w.\-]'), '_')}.apk'));
+      return await part.rename(p.join(dir.path, '$appName-${u.version.replaceAll(RegExp(r'[^\w.\-]'), '_')}.apk'));
     } finally {
       client.close(force: true);
       await out.close().catchError((_) {});

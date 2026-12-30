@@ -61,7 +61,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
     setState(() => _range = r);
   }
 
-  Future<DateTime?> _pickMonth(List<DateTime> months, DateTime current) => showGlassSheet<DateTime>(
+  Future<DateTime?> _pickMonth(List<DateTime> months, DateTime current) => showAppSheet<DateTime>(
         context,
         (ctx) => ListView(
           shrinkWrap: true,
@@ -121,15 +121,8 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
     );
 
     return CustomScrollView(slivers: [
-      SliverSafeArea(
-        bottom: false,
-        sliver: SliverToBoxAdapter(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(gutter, 18, gutter, 14),
-            child: Text('Analytics', style: context.text.headlineMedium),
-          ),
-        ),
-      ),
+      const SliverToBoxAdapter(child: TabHeader('Analytics')),
+        const SliverToBoxAdapter(child: SizedBox(height: 18)),
       SliverToBoxAdapter(
         child: Pills(
           values: _Range.values,
@@ -174,7 +167,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
         SliverToBoxAdapter(
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: gutter - 4),
-            child: Glass(
+            child: Panel(
               padding: const EdgeInsets.fromLTRB(12, 20, 8, 10),
               child: daily
                   ? (days.length < 2
