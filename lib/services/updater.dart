@@ -67,20 +67,31 @@ class Updater extends ChangeNotifier {
   File? _file;
   bool _cancelled = false;
 
-  /// Asks GitHub for the latest release and updates [available].
-  Future<UpdateCheck> check() async {
-    if (Native.version.isEmpty) return UpdateCheck.failed; // not Android
+  /// The latest release if it is newer than the installed app, else null.
+  /// Throws when it can't be read.
+  Future<Update?> _latest() async {
     final client = HttpClient()..connectionTimeout = const Duration(seconds: 8);
     try {
       final req = await client.getUrl(_api);
       req.headers.set(HttpHeaders.acceptHeader, 'application/vnd.github+json');
       final res = await req.close().timeout(const Duration(seconds: 10));
-      if (res.statusCode == 404) return UpdateCheck.upToDate; // no releases yet
-      if (res.statusCode != 200) return UpdateCheck.failed;
+      if (res.statusCode == 404) return null; // no releases yet
+      if (res.statusCode != 200) throw HttpException('status ${res.statusCode}');
       final body = await res.transform(utf8.decoder).join().timeout(const Duration(seconds: 10));
       final found = Update.fromRelease(Map<String, Object?>.from(jsonDecode(body) as Map));
       _checkedAt = DateTime.now();
-      if (!isNewer(found.version, Native.version)) return UpdateCheck.upToDate;
+      return isNewer(found.version, Native.version) ? found : null;
+    } finally {
+      client.close(force: true);
+    }
+  }
+
+  /// Asks GitHub for the latest release and updates [available].
+  Future<UpdateCheck> check() async {
+    if (Native.version.isEmpty) return UpdateCheck.failed; // not Android
+    try {
+      final found = await _latest();
+      if (found == null) return UpdateCheck.upToDate;
       if (stage == UpdateStage.idle || found.version != available?.version) {
         if (stage != UpdateStage.downloading) {
           stage = UpdateStage.idle;
@@ -91,8 +102,6 @@ class Updater extends ChangeNotifier {
       return UpdateCheck.available;
     } catch (_) {
       return UpdateCheck.failed;
-    } finally {
-      client.close(force: true);
     }
   }
 
@@ -101,22 +110,29 @@ class Updater extends ChangeNotifier {
 
   /// Downloads the APK, checks it, and opens the system installer.
   Future<void> downloadAndInstall() async {
-    final u = available;
-    if (u?.apk == null || stage == UpdateStage.downloading) return;
+    if (available?.apk == null || stage == UpdateStage.downloading) return;
     if (stage == UpdateStage.ready && await _file!.exists()) return install();
+    final retry = error != null;
     stage = UpdateStage.downloading;
     progress = 0;
     error = null;
     _cancelled = false;
     notifyListeners();
     try {
-      _file = await _download(u!);
+      if (retry) {
+        // The release may have been replaced since, and its checksum with it.
+        available = await _latest() ?? (throw const _Withdrawn());
+        if (available!.apk == null) return _fail(null); // the sheet now links to its page
+      }
+      _file = await _download(available!);
       stage = UpdateStage.ready;
       progress = null;
       notifyListeners();
       await install();
     } on _Cancelled {
       _fail(null);
+    } on _Withdrawn {
+      _fail('This update is no longer available.');
     } on _Damaged {
       _fail('The download was damaged. Please try again.');
     } catch (_) {
@@ -193,6 +209,10 @@ class Updater extends ChangeNotifier {
 
 class _Cancelled implements Exception {
   const _Cancelled();
+}
+
+class _Withdrawn implements Exception {
+  const _Withdrawn();
 }
 
 class _Damaged implements Exception {
