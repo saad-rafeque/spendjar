@@ -14,13 +14,13 @@ double niceMax(double v, {int lines = 3}) {
   if (v <= 0) return 1;
   final raw = v / lines;
   final mag = math.pow(10, (math.log(raw) / math.ln10).floor()).toDouble();
-  final step = [1, 2, 2.5, 5, 10].map((s) => s * mag).firstWhere((s) => s >= raw);
+  final step = [1, 2, 2.5, 5, 10].map((s) => s * mag).firstWhere((s) => s >= raw, orElse: () => 20 * mag);
   return step * lines;
 }
 
 Duration _anim(BuildContext c) => MediaQuery.disableAnimationsOf(c) ? Duration.zero : const Duration(milliseconds: 380);
 
-Color _tipBg(Palette p) => p.dark ? const Color(0xFF2B2F27) : const Color(0xFF1E211B);
+Color _tipBg(Palette p) => p.toast;
 const _tipTitle = TextStyle(fontFamily: 'Inter', fontSize: 12, color: Color(0xFFB9BDB1), fontWeight: FontWeight.w500);
 const _tipValue = TextStyle(
     fontFamily: 'Inter', fontSize: 14, color: Color(0xFFF4F5EF), fontWeight: FontWeight.w600, fontFeatures: [FontFeature.tabularFigures()]);
@@ -254,7 +254,8 @@ class CategoryBreakdown extends StatefulWidget {
 }
 
 class _CategoryBreakdownState extends State<CategoryBreakdown> {
-  int? _touched;
+  /// Highlighted category, by id so it stays put when the data changes.
+  String? _touched;
   bool _expanded = false;
 
   @override
@@ -262,7 +263,7 @@ class _CategoryBreakdownState extends State<CategoryBreakdown> {
     final p = context.palette;
     final totals = widget.totals;
     final sum = totals.fold<int>(0, (s, c) => s + c.total);
-    final touched = _touched != null && _touched! < totals.length ? totals[_touched!] : null;
+    final touched = totals.where((c) => c.categoryId == _touched).firstOrNull;
     final rows = _expanded ? totals : totals.take(widget.maxRows).toList();
     return Column(children: [
       SizedBox(
@@ -278,16 +279,16 @@ class _CategoryBreakdownState extends State<CategoryBreakdown> {
                 touchCallback: (event, r) {
                   if (!event.isInterestedForInteractions) return;
                   final i = r?.touchedSection?.touchedSectionIndex;
-                  setState(() => _touched = i == null || i < 0 ? null : i);
+                  setState(() => _touched = i == null || i < 0 || i >= totals.length ? null : totals[i].categoryId);
                 },
               ),
               sections: [
-                for (final (i, c) in totals.indexed)
+                for (final c in totals)
                   PieChartSectionData(
                     value: c.total.toDouble(),
                     color: Color(widget.categoryOf(c.categoryId).color)
-                        .withValues(alpha: _touched == null || _touched == i ? 1 : 0.35),
-                    radius: _touched == i ? 24 : 18,
+                        .withValues(alpha: touched == null || touched == c ? 1 : 0.35),
+                    radius: touched == c ? 24 : 18,
                     showTitle: false,
                   ),
               ],
@@ -295,18 +296,22 @@ class _CategoryBreakdownState extends State<CategoryBreakdown> {
           ),
           IgnorePointer(
             child: Column(mainAxisSize: MainAxisSize.min, children: [
-              Text(touched == null ? 'Total' : widget.categoryOf(touched.categoryId).name, style: context.text.labelMedium),
+              SizedBox(
+                width: 124,
+                child: Text(touched == null ? 'Total' : widget.categoryOf(touched.categoryId).name,
+                    style: context.text.labelMedium, textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis),
+              ),
               const SizedBox(height: 2),
-              Text(fmt.money(touched?.total ?? sum), style: context.text.titleLarge),
+              SizedBox(width: 124, child: FitText(fmt.money(touched?.total ?? sum), style: context.text.titleLarge, alignment: Alignment.center)),
               if (touched != null) Text('${(touched.share * 100).toStringAsFixed(1)}%', style: context.text.labelSmall),
             ]),
           ),
         ]),
       ),
       const SizedBox(height: 18),
-      for (final (i, c) in rows.indexed)
+      for (final c in rows)
         InkWell(
-          onTap: () => setState(() => _touched = _touched == i ? null : i),
+          onTap: () => setState(() => _touched = touched == c ? null : c.categoryId),
           borderRadius: BorderRadius.circular(10),
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 9),
@@ -318,7 +323,7 @@ class _CategoryBreakdownState extends State<CategoryBreakdown> {
                 Text('${(c.share * 100).round()}%', style: context.text.labelMedium),
                 SizedBox(
                   width: 104,
-                  child: Text(fmt.money(c.total), style: context.text.bodyMedium!.copyWith(fontWeight: FontWeight.w500), textAlign: TextAlign.right),
+                  child: FitText(fmt.money(c.total), style: context.text.bodyMedium!.copyWith(fontWeight: FontWeight.w500), alignment: Alignment.centerRight),
                 ),
               ]),
               const SizedBox(height: 7),
@@ -330,7 +335,7 @@ class _CategoryBreakdownState extends State<CategoryBreakdown> {
                     value: c.share,
                     minHeight: 3,
                     backgroundColor: p.hairline,
-                    color: Color(widget.categoryOf(c.categoryId).color).withValues(alpha: _touched == null || _touched == i ? 0.9 : 0.35),
+                    color: Color(widget.categoryOf(c.categoryId).color).withValues(alpha: touched == null || touched == c ? 0.9 : 0.35),
                   ),
                 ),
               ),

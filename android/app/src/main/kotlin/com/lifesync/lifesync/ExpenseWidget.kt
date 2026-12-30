@@ -16,6 +16,9 @@ import android.view.View
 import android.widget.RemoteViews
 import org.json.JSONArray
 import org.json.JSONObject
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 /**
  * Home-screen widget. One row tall: "+" (Add expense) and a 7-day bar chart
@@ -31,6 +34,12 @@ class ExpenseWidget : AppWidgetProvider() {
         render(ctx, mgr, id)
     }
 
+    /** Clock or time zone changed: "today" may be another day now. */
+    override fun onReceive(ctx: Context, intent: Intent) {
+        super.onReceive(ctx, intent)
+        if (intent.action == Intent.ACTION_TIME_CHANGED || intent.action == Intent.ACTION_TIMEZONE_CHANGED) refresh(ctx)
+    }
+
     companion object {
         private val recents = intArrayOf(R.id.recent0, R.id.recent1, R.id.recent2)
 
@@ -38,12 +47,17 @@ class ExpenseWidget : AppWidgetProvider() {
 
         fun save(ctx: Context, json: String) {
             prefs(ctx).edit().putString("data", json).apply()
+            refresh(ctx)
+        }
+
+        private fun refresh(ctx: Context) {
             val mgr = AppWidgetManager.getInstance(ctx)
             mgr.getAppWidgetIds(ComponentName(ctx, ExpenseWidget::class.java)).forEach { render(ctx, mgr, it) }
         }
 
         private fun render(ctx: Context, mgr: AppWidgetManager, id: Int) {
             val data = JSONObject(prefs(ctx).getString("data", null) ?: "{}")
+            val totals = today(data)
             // ponytail: one size switch at 100dp; Android 12 size-mapped RemoteViews if more sizes are wanted.
             val options = mgr.getAppWidgetOptions(id)
             val big = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT) >= 100
@@ -53,7 +67,7 @@ class ExpenseWidget : AppWidgetProvider() {
 
             v.setOnClickPendingIntent(R.id.add, open(ctx, "lifesync://add", 0))
             v.setOnClickPendingIntent(R.id.chart, open(ctx, "lifesync://home", 1))
-            val week = data.optJSONArray("week") ?: JSONArray()
+            val week = totals.optJSONArray("week") ?: JSONArray()
             val days = LongArray(7) { week.optLong(it) }
             val empty = days.all { it == 0L }
             v.setTextViewText(
@@ -64,13 +78,13 @@ class ExpenseWidget : AppWidgetProvider() {
                     else -> "Last 7 days"
                 },
             )
-            v.setTextViewText(R.id.week_total, data.optString("weekTotal", ""))
+            v.setTextViewText(R.id.week_total, totals.optString("weekTotal", ""))
             // Chart width = widget - padding 2x10 - "+" 50 - gap 8 - tile padding 2x10.
             v.setImageViewBitmap(R.id.bars, bars(ctx, days, widthDp - 98))
 
             if (big) {
-                v.setTextViewText(R.id.today, data.optString("today", "–"))
-                v.setTextViewText(R.id.month, data.optString("month", "–"))
+                v.setTextViewText(R.id.today, totals.optString("today", "–"))
+                v.setTextViewText(R.id.month, totals.optString("month", "–"))
                 v.setOnClickPendingIntent(R.id.summary, open(ctx, "lifesync://home", 9))
                 val list = data.optJSONArray("recent") ?: JSONArray()
                 recents.forEachIndexed { i, row ->
@@ -81,6 +95,20 @@ class ExpenseWidget : AppWidgetProvider() {
                 v.setViewVisibility(R.id.empty, if (list.length() == 0) View.VISIBLE else View.GONE)
             }
             mgr.updateAppWidget(id, v)
+        }
+
+        /**
+         * The app saves the totals as they will read on each of the coming days,
+         * so "Today" is right after midnight even if the app wasn't opened.
+         */
+        private fun today(data: JSONObject): JSONObject {
+            val days = data.optJSONArray("days") ?: return data // saved by an older version
+            val now = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+            for (i in 0 until days.length()) {
+                val day = days.getJSONObject(i)
+                if (day.optString("date") >= now) return day
+            }
+            return days.optJSONObject(days.length() - 1) ?: data
         }
 
         /** 7 bars, oldest first, 4dp apart, 18dp tall; today in lime. */

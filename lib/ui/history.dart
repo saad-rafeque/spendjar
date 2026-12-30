@@ -51,7 +51,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
         ),
       ),
       if (_view == _HistoryView.months) const _MonthList() else const SliverToBoxAdapter(child: _Calendar()),
-      const SliverToBoxAdapter(child: SizedBox(height: navClearance)),
+      const SliverNavClearance(),
     ]);
   }
 }
@@ -87,18 +87,19 @@ class _MonthList extends StatelessWidget {
                 Row(children: [
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Row(children: [
+                      Wrap(spacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
                         Text(fmt.month(t.month), style: context.text.titleMedium),
-                        if (current) ...[
-                          const SizedBox(width: 8),
-                          Text('In progress', style: context.text.labelSmall!.copyWith(color: p.accentText)),
-                        ],
+                        if (current) Text('In progress', style: context.text.labelSmall!.copyWith(color: p.accentText)),
                       ]),
                       const SizedBox(height: 3),
                       Text('${t.count} ${t.count == 1 ? 'expense' : 'expenses'}', style: context.text.bodySmall),
                     ]),
                   ),
-                  Text(fmt.money(t.total), style: context.text.titleMedium),
+                  const SizedBox(width: 12),
+                  ConstrainedBox(
+                    constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.4),
+                    child: FitText(fmt.money(t.total), style: context.text.titleMedium, alignment: Alignment.centerRight),
+                  ),
                   const SizedBox(width: 6),
                   Icon(LucideIcons.chevronRight, size: 18, color: p.textFaint),
                 ]),
@@ -195,7 +196,8 @@ class _CalendarState extends State<_Calendar> {
             physics: const NeverScrollableScrollPhysics(),
             mainAxisSpacing: 4,
             crossAxisSpacing: 4,
-            childAspectRatio: 0.78,
+            // Taller cells for larger text, so the day and its total both fit.
+            childAspectRatio: 0.78 / math.max(1, MediaQuery.textScalerOf(context).scale(14) / 14),
             children: [
               for (var i = 0; i < lead; i++) const SizedBox.shrink(),
               for (final d in days) _dayCell(context, d, maxDay, today),
@@ -228,7 +230,7 @@ class _CalendarState extends State<_Calendar> {
     return Semantics(
       button: true,
       selected: selected,
-      label: '${fmt.dayLong(d.day)}, ${d.total == 0 ? 'no spending' : '${fmt.money(d.total)}, ${d.count} expenses'}',
+      label: '${fmt.dayLong(d.day)}, ${d.total == 0 ? 'no spending' : '${fmt.money(d.total)}, ${d.count} ${d.count == 1 ? 'expense' : 'expenses'}'}',
       excludeSemantics: true,
       child: Material(
         color: future ? Colors.transparent : p.chart.withValues(alpha: intensity * (p.dark ? 0.75 : 0.6)),
@@ -251,10 +253,10 @@ class _CalendarState extends State<_Calendar> {
                     fontWeight: d.day == today ? FontWeight.w700 : FontWeight.w500,
                     color: future ? p.textFaint.withValues(alpha: 0.5) : p.text,
                   )),
-              const Spacer(),
               if (d.total > 0)
-                FittedBox(
-                  child: Text(fmt.compactBare(d.total), style: context.text.labelSmall!.copyWith(fontSize: 11, color: p.textMuted)),
+                Expanded(
+                  child: FitText(fmt.compactBare(d.total),
+                      style: context.text.labelSmall!.copyWith(fontSize: 11, color: p.textMuted), alignment: Alignment.bottomCenter),
                 ),
             ]),
           ),
@@ -303,7 +305,7 @@ class MonthScreen extends StatelessWidget {
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(current ? 'Spent so far' : 'Total spent', style: context.text.labelMedium),
                 const SizedBox(height: 6),
-                Text(fmt.money(s.total), style: context.text.displaySmall),
+                FitText(fmt.money(s.total), style: context.text.displaySmall),
                 const SizedBox(height: 8),
                 if (items.isNotEmpty)
                   Delta(cmp.pct, suffix: current ? 'vs same point in $prevName' : 'vs $prevName'),

@@ -12,7 +12,7 @@ import '../services/data_transfer.dart';
 import '../services/native.dart';
 import '../services/updater.dart';
 import '../state/app_state.dart';
-import 'shell.dart' show showUpdateDialog;
+import 'update_sheet.dart';
 import 'widgets.dart';
 
 class SettingsScreen extends StatelessWidget {
@@ -26,7 +26,7 @@ class SettingsScreen extends StatelessWidget {
     final time = TimeOfDay(hour: s.reminderHour, minute: s.reminderMinute);
 
     return ListView(
-      padding: EdgeInsets.only(top: MediaQuery.paddingOf(context).top, bottom: navClearance),
+      padding: EdgeInsets.only(top: MediaQuery.paddingOf(context).top, bottom: navClearance(context)),
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(gutter, 18, gutter, 0),
@@ -44,6 +44,15 @@ class SettingsScreen extends StatelessWidget {
               AppThemeMode.dark => 'Dark',
             },
             onSelected: (m) => app.updateSettings(s.copyWith(themeMode: m)),
+          ),
+        ),
+        const SizedBox(height: 14),
+        ValueListenableBuilder(
+          valueListenable: Native.wallpaperSeed,
+          builder: (context, wallpaper, _) => _ThemePicker(
+            selected: s.colorTheme,
+            wallpaper: wallpaper,
+            onSelected: (c) => app.updateSettings(s.copyWith(colorTheme: c)),
           ),
         ),
         const SectionLabel('Currency'),
@@ -145,8 +154,13 @@ class SettingsScreen extends StatelessWidget {
           _Row(
             icon: LucideIcons.folderSync,
             title: 'Automatic backup',
-            value: app.backupFolder == null ? 'Off' : 'On',
-            onTap: () => chooseBackupFolder(context),
+            value: app.backupFolder == null
+                ? 'Off'
+                : app.backupFailed
+                ? 'Not working'
+                : 'On',
+            alert: app.backupFailed,
+            onTap: () => app.backupFolder == null ? chooseBackupFolder(context) : _backupOptions(context),
           ),
         _Row(icon: LucideIcons.upload, title: 'Restore from backup', value: 'JSON', onTap: () => showRestoreSheet(context)),
         Padding(
@@ -159,27 +173,78 @@ class SettingsScreen extends StatelessWidget {
           ),
         ),
         const SectionLabel('About'),
-        _Row(
-          icon: LucideIcons.info,
-          title: 'LifeSync',
-          value: Native.version.isEmpty ? null : 'Version ${Native.version}',
-          onTap: Platform.isAndroid ? () => _checkUpdate(context) : null,
+        ListenableBuilder(
+          listenable: app.updater,
+          builder: (context, _) => _Row(
+            icon: LucideIcons.info,
+            title: 'LifeSync',
+            value: app.updater.available != null
+                ? 'Update to ${app.updater.available!.version}'
+                : Native.version.isEmpty
+                ? null
+                : 'Version ${Native.version}',
+            alert: app.updater.available != null,
+            onTap: Platform.isAndroid ? () => _checkUpdate(context) : null,
+          ),
         ),
       ],
     );
   }
 
   Future<void> _checkUpdate(BuildContext context) async {
+    final updater = AppScope.read(context).updater;
+    if (updater.available != null) return showUpdateSheet(context);
     final messenger = ScaffoldMessenger.of(context);
     messenger.showSnackBar(const SnackBar(content: Text('Checking for updates…')));
-    final u = await checkForUpdate();
-    messenger.hideCurrentSnackBar();
+    final result = await updater.check();
+    messenger.clearSnackBars();
     if (!context.mounted) return;
-    if (u == null) {
-      messenger.showSnackBar(const SnackBar(content: Text("You're on the latest version (or offline).")));
-    } else {
-      showUpdateDialog(context, u);
+    switch (result) {
+      case UpdateCheck.available:
+        await showUpdateSheet(context);
+      case UpdateCheck.upToDate:
+        messenger.showSnackBar(const SnackBar(content: Text("You're on the latest version.")));
+      case UpdateCheck.failed:
+        messenger.showSnackBar(const SnackBar(content: Text("Couldn't check for updates. Are you online?")));
     }
+  }
+
+  Future<void> _backupOptions(BuildContext context) async {
+    final app = AppScope.read(context);
+    final change = await showGlassSheet<bool>(
+      context,
+      (ctx) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (app.backupFailed)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(24, 8, 24, 8),
+                child: Text(
+                  'The last backup could not be written. The folder may have been moved or deleted, or LifeSync lost access to it. Choose it again.',
+                  style: ctx.text.bodyMedium!.copyWith(color: ctx.palette.danger),
+                ),
+              ),
+            ListTile(
+              contentPadding: const EdgeInsets.symmetric(horizontal: 24),
+              leading: Icon(LucideIcons.folderSync, size: 20, color: ctx.palette.textMuted),
+              title: Text('Choose another folder', style: ctx.text.bodyLarge),
+              onTap: () => Navigator.pop(ctx, true),
+            ),
+            ListTile(
+              contentPadding: const EdgeInsets.symmetric(horizontal: 24),
+              leading: Icon(LucideIcons.circleOff, size: 20, color: ctx.palette.textMuted),
+              title: Text('Turn off automatic backup', style: ctx.text.bodyLarge),
+              subtitle: Text('Backups already in the folder are kept.', style: ctx.text.bodySmall),
+              onTap: () => Navigator.pop(ctx, false),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (change == null || !context.mounted) return;
+    change ? await chooseBackupFolder(context) : await app.setBackupFolder(null);
   }
 }
 
@@ -192,7 +257,13 @@ class SettingsScreen extends StatelessWidget {
 Future<String?> chooseBackupFolder(BuildContext context) async {
   final app = AppScope.read(context);
   final messenger = ScaffoldMessenger.of(context);
-  final folder = await Native.pickFolder();
+  final String? folder;
+  try {
+    folder = await Native.pickFolder();
+  } catch (_) {
+    messenger.showSnackBar(const SnackBar(content: Text('That folder could not be opened. Pick another one.')));
+    return null;
+  }
   if (folder == null) return null;
   await app.setBackupFolder(folder);
   final name = await Native.folderName(folder).catchError((_) => null);
@@ -244,20 +315,36 @@ class _RestoreSheetState extends State<_RestoreSheet> {
     await _scan();
   }
 
+  /// Errors show inside the sheet: a snackbar would be hidden behind it.
   Future<void> _restore(Future<Backup?> Function() load) async {
     final app = AppScope.read(context);
     final messenger = ScaffoldMessenger.of(context);
-    setState(() => _busy = true);
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
     try {
       final data = await load();
       if (data == null) return;
-      final n = await app.import(data.$1, data.$2);
+      final n = await app.import(data.categories, data.expenses, currency: data.currency);
+      final kept = data.expenses.length - n;
       if (mounted) Navigator.pop(context);
-      messenger.showSnackBar(SnackBar(content: Text('Restored $n ${n == 1 ? 'expense' : 'expenses'}.')));
+      String count(int n) => '$n ${n == 1 ? 'expense' : 'expenses'}';
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text([
+            'Restored ${count(n)}.',
+            if (kept > 0) 'Kept your newer version of ${count(kept)}.',
+            if (data.skipped > 0) 'Skipped ${data.skipped} damaged ${data.skipped == 1 ? 'entry' : 'entries'}.',
+            if (data.currency != null && data.currency!.code != app.settings.currencyCode)
+              'The backup is in ${data.currency!.code}; amounts are not converted.',
+          ].join(' ')),
+        ),
+      );
     } on FormatException catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+      if (mounted) setState(() => _error = e.message);
     } catch (_) {
-      messenger.showSnackBar(const SnackBar(content: Text('That file could not be read.')));
+      if (mounted) setState(() => _error = 'That file could not be read.');
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -277,6 +364,17 @@ class _RestoreSheetState extends State<_RestoreSheet> {
           const SizedBox(height: 6),
           Text('Restoring adds the backup\'s expenses to what is already here; nothing is deleted.', style: context.text.bodySmall),
           const SizedBox(height: 16),
+          if (_error != null) ...[
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(LucideIcons.triangleAlert, size: 18, color: p.danger),
+                const SizedBox(width: 10),
+                Expanded(child: Text(_error!, style: context.text.bodyMedium!.copyWith(color: p.danger))),
+              ],
+            ),
+            const SizedBox(height: 16),
+          ],
           if (Platform.isAndroid) ...[
             if (found == null)
               const Padding(
@@ -296,10 +394,9 @@ class _RestoreSheetState extends State<_RestoreSheet> {
                 ),
             ] else
               Text(
-                _error ??
-                    (hasFolder
-                        ? 'No backups in your backup folder yet.'
-                        : 'Pick the folder you back up to (e.g. Documents/LifeSync) and LifeSync will list the backups in it.'),
+                hasFolder
+                    ? 'No backups in your backup folder yet.'
+                    : 'Pick the folder you back up to (e.g. Documents/LifeSync) and LifeSync will list the backups in it.',
                 style: context.text.bodyMedium,
               ),
             const SizedBox(height: 12),
@@ -322,11 +419,14 @@ class _RestoreSheetState extends State<_RestoreSheet> {
 }
 
 class _Row extends StatelessWidget {
-  const _Row({required this.icon, required this.title, this.value, this.onTap});
+  const _Row({required this.icon, required this.title, this.value, this.onTap, this.alert = false});
   final IconData icon;
   final String title;
   final String? value;
   final VoidCallback? onTap;
+
+  /// Draws [value] in the accent colour: something here needs a look.
+  final bool alert;
 
   @override
   Widget build(BuildContext context) {
@@ -343,10 +443,14 @@ class _Row extends StatelessWidget {
               const SizedBox(width: 16),
               Expanded(child: Text(title, style: context.text.bodyLarge)),
               if (value != null)
-                Flexible(
+                Container(
+                  constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.42),
+                  padding: const EdgeInsets.only(left: 12),
                   child: Text(
                     value!,
-                    style: context.text.bodySmall,
+                    style: alert
+                        ? context.text.bodySmall!.copyWith(color: p.accentText, fontWeight: FontWeight.w600)
+                        : context.text.bodySmall,
                     textAlign: TextAlign.right,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -359,6 +463,81 @@ class _Row extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Colour themes as swatches; tap to apply. The wallpaper theme is listed only
+/// when the phone provides a colour (Android 12+).
+class _ThemePicker extends StatelessWidget {
+  const _ThemePicker({required this.selected, required this.wallpaper, required this.onSelected});
+  final ColorTheme selected;
+  final int? wallpaper;
+  final ValueChanged<ColorTheme> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.symmetric(horizontal: gutter - 6),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (final t in ColorTheme.values)
+            if (t != ColorTheme.wallpaper || wallpaper != null)
+              Semantics(
+                button: true,
+                selected: t == selected,
+                label: '${t.label} theme',
+                excludeSemantics: true,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(14),
+                  onTap: () => onSelected(t),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+                    child: Column(
+                      children: [
+                        _Swatch(
+                          palette: Palette.of(t, p.dark ? Brightness.dark : Brightness.light, wallpaper: wallpaper),
+                          ring: t == selected ? p.accentText : p.hairline,
+                          selected: t == selected,
+                        ),
+                        const SizedBox(height: 6),
+                        Text(t.label, style: t == selected ? context.text.labelSmall!.copyWith(color: p.text) : context.text.labelSmall),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Miniature of a theme: its background with its accent on top.
+class _Swatch extends StatelessWidget {
+  const _Swatch({required this.palette, required this.ring, required this.selected});
+  final Palette palette;
+  final Color ring;
+  final bool selected;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: 56,
+    height: 56,
+    alignment: Alignment.center,
+    decoration: BoxDecoration(
+      color: palette.scheme.surfaceContainerHigh,
+      borderRadius: BorderRadius.circular(16),
+      border: Border.all(color: ring, width: selected ? 2 : 1),
+    ),
+    child: Container(
+      width: 30,
+      height: 30,
+      decoration: BoxDecoration(color: palette.accent, shape: BoxShape.circle),
+      child: selected ? Icon(LucideIcons.check, size: 18, color: palette.onAccent) : null,
+    ),
+  );
 }
 
 class _DayToggle extends StatelessWidget {
@@ -437,6 +616,10 @@ class _ExportSheetState extends State<_ExportSheet> {
   Period? _custom;
   ExportFormat _format = ExportFormat.csv;
   bool _busy = false;
+  String? _error;
+
+  /// The user (or the month report this was opened from) picked the range.
+  late bool _scopeChosen = widget.initial != null;
 
   @override
   void initState() {
@@ -473,6 +656,7 @@ class _ExportSheetState extends State<_ExportSheet> {
       setState(() {
         _custom = Period(r.start, addDays(r.end, 1));
         _scope = _Scope.custom;
+        _scopeChosen = true;
       });
     }
   }
@@ -498,7 +682,10 @@ class _ExportSheetState extends State<_ExportSheet> {
                 Pill(
                   label: _scopeLabel(s),
                   selected: _scope == s,
-                  onTap: () => s == _Scope.custom ? _pickRange() : setState(() => _scope = s),
+                  onTap: () => s == _Scope.custom ? _pickRange() : setState(() {
+                    _scope = s;
+                    _scopeChosen = true;
+                  }),
                 ),
             ],
           ),
@@ -507,7 +694,11 @@ class _ExportSheetState extends State<_ExportSheet> {
             values: ExportFormat.values,
             selected: _format,
             label: (f) => f == ExportFormat.csv ? 'CSV (spreadsheet)' : 'JSON (backup)',
-            onSelected: (f) => setState(() => _format = f),
+            onSelected: (f) => setState(() {
+              _format = f;
+              // A backup should hold everything unless the user asked for less.
+              if (f == ExportFormat.json && !_scopeChosen) _scope = _Scope.everything;
+            }),
           ),
           const SizedBox(height: 14),
           Text(
@@ -519,7 +710,10 @@ class _ExportSheetState extends State<_ExportSheet> {
             onPressed: items.isEmpty || _busy
                 ? null
                 : () async {
-                    setState(() => _busy = true);
+                    setState(() {
+                      _busy = true;
+                      _error = null;
+                    });
                     try {
                       await exportExpenses(
                         expenses: items.reversed.toList(),
@@ -528,12 +722,18 @@ class _ExportSheetState extends State<_ExportSheet> {
                         format: _format,
                         label: period == null ? 'all expenses' : fmt.period(period),
                       );
+                    } catch (_) {
+                      _error = 'The export could not be created. Check that the phone has free space and try again.';
                     } finally {
                       if (mounted) setState(() => _busy = false);
                     }
                   },
             child: Text(items.isEmpty ? 'Nothing to export' : 'Export'),
           ),
+          if (_error != null) ...[
+            const SizedBox(height: 12),
+            Text(_error!, style: context.text.bodyMedium!.copyWith(color: context.palette.danger)),
+          ],
         ],
       ),
     );
@@ -606,6 +806,7 @@ class _CategoryEditorState extends State<_CategoryEditor> {
   late String _icon = widget.category?.icon ?? 'wallet';
   late int _color = widget.category?.color ?? categoryPalette.first;
   String? _error;
+  bool _busy = false;
 
   @override
   void dispose() {
@@ -620,6 +821,8 @@ class _CategoryEditorState extends State<_CategoryEditor> {
     if (app.categories.any((c) => c.id != widget.category?.id && c.name.toLowerCase() == name.toLowerCase())) {
       return setState(() => _error = 'A category with this name already exists');
     }
+    if (_busy) return; // a double tap would create the category twice
+    _busy = true;
     await app.saveCategory(
       widget.category?.copyWith(name: name, icon: _icon, color: _color) ??
           Category(id: AppState.newId(), name: name, icon: _icon, color: _color, position: app.categories.length),

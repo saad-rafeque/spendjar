@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart' show ValueNotifier;
 
@@ -15,23 +16,55 @@ class Native {
   /// or '' for no preset. The shell consumes and clears it.
   static final addExpense = ValueNotifier<String?>(null);
 
+  /// Set when the user taps the "update available" notification.
+  static final openUpdate = ValueNotifier(false);
+
+  /// The phone's Material You colour (Android 12+), or null.
+  static final wallpaperSeed = ValueNotifier<int?>(null);
+
+  /// Never throws, so a platform problem can't stop the app from opening.
   static Future<void> init() async {
     if (!_on) return;
-    version = await _ch.invokeMethod<String>('version') ?? '';
-    _ch.setMethodCallHandler((call) async {
-      if (call.method == 'link') _onLink(call.arguments as String?);
-    });
-    _onLink(await _ch.invokeMethod<String>('takeLink'));
+    try {
+      version = await _ch.invokeMethod<String>('version') ?? '';
+      _ch.setMethodCallHandler((call) async {
+        if (call.method == 'link') _onLink(call.arguments as String?);
+      });
+      _onLink(await _ch.invokeMethod<String>('takeLink'));
+      await refreshWallpaper();
+    } catch (e) {
+      debugPrint('native bridge unavailable: $e');
+    }
+  }
+
+  static Future<void> refreshWallpaper() async {
+    if (_on) wallpaperSeed.value = await _ch.invokeMethod<int>('wallpaperSeed');
   }
 
   static void _onLink(String? link) {
     final uri = link == null ? null : Uri.tryParse(link);
     if (uri?.host == 'add') addExpense.value = uri!.queryParameters['category'] ?? '';
+    if (uri?.host == 'update') openUpdate.value = true;
   }
 
   static Future<void> openUrl(String url) async {
     if (_on) await _ch.invokeMethod('openUrl', url);
   }
+
+  /// Checks once a day in the background, and notifies when [repo] has a newer release.
+  static Future<void> scheduleUpdateCheck(String repo) async {
+    if (_on) await _ch.invokeMethod('scheduleUpdateCheck', repo);
+  }
+
+  /// The user has seen [version] in the app, so it needs no notification.
+  static Future<void> markUpdateSeen(String version) async {
+    if (_on) await _ch.invokeMethod('markUpdateSeen', version);
+  }
+
+  /// Opens the system installer for a downloaded APK. Throws a
+  /// [PlatformException] with code `invalid_apk`, `wrong_app`, `not_newer` or
+  /// `wrong_signature` when Android would refuse it.
+  static Future<void> installApk(String path) => _ch.invokeMethod('installApk', path);
 
   static Future<void> updateWidget(String json) async {
     if (_on) await _ch.invokeMethod('updateWidget', json);

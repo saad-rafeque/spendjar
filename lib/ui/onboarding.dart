@@ -15,7 +15,8 @@ class Onboarding extends StatefulWidget {
 }
 
 class _OnboardingState extends State<Onboarding> {
-  String _currency = 'PKR';
+  /// Null until the user picks one; a restored backup may set the default.
+  String? _currency;
   bool _remind = true;
   TimeOfDay _time = const TimeOfDay(hour: 22, minute: 0);
   bool _busy = false;
@@ -28,7 +29,7 @@ class _OnboardingState extends State<Onboarding> {
     await app.updateSettings(
       app.settings.copyWith(
         onboarded: true,
-        currencyCode: _currency,
+        currencyCode: _currency ?? app.settings.currencyCode,
         reminderEnabled: remind,
         reminderHour: _time.hour,
         reminderMinute: _time.minute,
@@ -39,6 +40,7 @@ class _OnboardingState extends State<Onboarding> {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
+    final currency = _currency ?? AppScope.of(context).settings.currencyCode;
     return Atmosphere(
       child: Scaffold(
         backgroundColor: Colors.transparent,
@@ -59,7 +61,7 @@ class _OnboardingState extends State<Onboarding> {
                 runSpacing: 8,
                 children: [
                   for (final c in currencies)
-                    Pill(label: '${c.code}  ${c.symbol}', selected: c.code == _currency, onTap: () => setState(() => _currency = c.code)),
+                    Pill(label: '${c.code}  ${c.symbol}', selected: c.code == currency, onTap: () => setState(() => _currency = c.code)),
                 ],
               ),
               const SizedBox(height: 32),

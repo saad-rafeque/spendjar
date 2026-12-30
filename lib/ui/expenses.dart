@@ -36,6 +36,9 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
   Widget build(BuildContext context) {
     final app = AppScope.of(context);
     final p = context.palette;
+    // A category deleted in Settings must not keep filtering the list invisibly.
+    final gone = _filter.categories.difference({for (final c in app.categories) c.id});
+    if (gone.isNotEmpty) _filter = _filter.copyWith(categories: _filter.categories.difference(gone));
     final list = applyFilter(app.expenses, _filter, app.categoryName);
     final byDay = _filter.sort == SortOrder.newest || _filter.sort == SortOrder.oldest;
     final filtering = _filter.query.isNotEmpty || _filter.activeCount > 0;
@@ -109,6 +112,7 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
                     style: context.text.labelMedium,
                   ),
                 ),
+                const SizedBox(width: 12),
                 Text(_filter.sort.label, style: context.text.labelSmall),
               ]),
             ),
@@ -138,7 +142,7 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
           )
         else
           ...groupedExpenseSlivers(context, list, byDay: byDay),
-        const SliverToBoxAdapter(child: SizedBox(height: navClearance)),
+        const SliverNavClearance(),
       ],
     );
   }
@@ -204,11 +208,13 @@ class _FilterSheetState extends State<_FilterSheet> {
         ]),
         label('Date range'),
         Row(children: [
-          Pill(
+          Flexible(
+            child: Pill(
             label: f.period == null ? 'Any date' : fmt.period(f.period!),
             selected: f.period != null,
             leading: Icon(LucideIcons.calendarDays, size: 16, color: f.period != null ? p.onAccent : p.textMuted),
             onTap: _pickRange,
+          ),
           ),
           if (f.period != null)
             IconButton(

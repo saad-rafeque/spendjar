@@ -21,16 +21,26 @@ class LifeSyncApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final settings = AppScope.of(context).settings;
+    return ValueListenableBuilder(
+      valueListenable: Native.wallpaperSeed,
+      builder: (context, wallpaper, _) => _app(settings, wallpaper),
+    );
+  }
+
+  Widget _app(Settings settings, int? wallpaper) {
+    Palette palette(Brightness b) => Palette.of(settings.colorTheme, b, wallpaper: wallpaper);
     return MaterialApp(
       title: 'LifeSync',
       debugShowCheckedModeBanner: false,
-      theme: buildTheme(Palette.lightPalette),
-      darkTheme: buildTheme(Palette.darkPalette),
+      theme: buildTheme(palette(Brightness.light)),
+      darkTheme: buildTheme(palette(Brightness.dark)),
       themeMode: switch (settings.themeMode) {
         AppThemeMode.system => ThemeMode.system,
         AppThemeMode.light => ThemeMode.light,
         AppThemeMode.dark => ThemeMode.dark,
       },
+      // Screens without an app bar (first run) need readable status bar icons too.
+      builder: (context, child) => AnnotatedRegion(value: overlayStyle(context.palette), child: child!),
       home: settings.onboarded ? const Shell() : const Onboarding(),
     );
   }

@@ -44,8 +44,8 @@ class HomeScreen extends StatelessWidget {
               Image.asset('assets/logo.png', width: 26, height: 26, semanticLabel: 'LifeSync'),
               const SizedBox(width: 10),
               Text('LifeSync', style: context.text.titleMedium),
-              const Spacer(),
-              Text(fmt.month(now), style: context.text.labelMedium),
+              const SizedBox(width: 12),
+              Expanded(child: FitText(fmt.month(now), style: context.text.labelMedium, alignment: Alignment.centerRight)),
             ]),
           ),
         ),
@@ -63,7 +63,7 @@ class HomeScreen extends StatelessWidget {
               Semantics(
                 label: 'Spent this month: ${fmt.money(s.total)}',
                 excludeSemantics: true,
-                child: Text(fmt.money(s.total), style: context.text.displaySmall),
+                child: FitText(fmt.money(s.total), style: context.text.displaySmall),
               ),
               const SizedBox(height: 8),
               if (s.count > 0)
@@ -143,7 +143,7 @@ class HomeScreen extends StatelessWidget {
             ),
           ),
         ),
-      const SliverToBoxAdapter(child: SizedBox(height: navClearance)),
+      const SliverNavClearance(),
     ]);
   }
 }

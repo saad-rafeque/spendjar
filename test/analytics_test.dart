@@ -81,6 +81,20 @@ void main() {
     expect(before.end, DateTime(2026, 3, 1)); // February has only 28 days
   });
 
+  test('two finished months are compared in full', () {
+    final (jan, feb) = samePointLastMonth(DateTime(2026, 2), now);
+    expect((jan.days, feb.days), (31, 28));
+  });
+
+  test('an unfinished month limits both sides, whichever comes first', () {
+    final (a, b) = comparableMonths(DateTime(2026, 10), DateTime(2026, 9), now);
+    expect((a.days, b.days), (10, 10));
+  });
+
+  test('swapped minimum and maximum still match', () {
+    expect(applyFilter(data, const ExpenseFilter(min: 40000, max: 20000), (id) => id).single.amount, 30000);
+  });
+
   test('month totals include empty months; history keeps past months', () {
     final m = monthTotals(data, DateTime(2026, 7), DateTime(2026, 10));
     expect([for (final x in m) x.total], [0, 1000, 129999, 62000]);

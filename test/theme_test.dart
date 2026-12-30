@@ -1,0 +1,28 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:lifesync/core/theme.dart';
+import 'package:lifesync/data/models.dart';
+
+double _contrast(Color fg, Color bg) {
+  final a = Color.alphaBlend(fg, bg).computeLuminance() + 0.05, b = bg.computeLuminance() + 0.05;
+  return a > b ? a / b : b / a;
+}
+
+void main() {
+  test('text in every theme meets WCAG AA (4.5:1)', () {
+    for (final theme in ColorTheme.values) {
+      for (final mode in Brightness.values) {
+        final p = Palette.of(theme, mode, wallpaper: 0xFF9C6B30);
+        final pairs = {
+          'text': (p.text, p.bg), 'muted': (p.textMuted, p.bg), 'faint': (p.textFaint, p.bg), 'accentText': (p.accentText, p.bg), //
+          'onAccent': (p.onAccent, p.accent), 'danger': (p.danger, p.bg), 'up': (p.up, p.bg), 'down': (p.down, p.bg),
+        };
+        pairs.forEach((k, v) => expect(_contrast(v.$1, v.$2), greaterThanOrEqualTo(4.5), reason: '${theme.name} ${mode.name} $k'));
+      }
+    }
+  });
+
+  test('wallpaper theme falls back to the default without a phone colour', () {
+    expect(Palette.of(ColorTheme.wallpaper, Brightness.dark), same(Palette.darkPalette));
+  });
+}

@@ -102,10 +102,10 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
     final b = _compareB ?? anchorMonth;
     final a = _compareA ?? addMonths(b, -1);
     // An in-progress month is compared against the same number of days of the other.
-    final bElapsed = Period.month(b).elapsed(now);
-    final aFull = Period.month(a);
-    final aEnd = addDays(a, bElapsed.days);
-    final cmp = compare(app.expenses, b == monthOf(now) ? Period(a, aEnd.isAfter(aFull.end) ? aFull.end : aEnd) : aFull, bElapsed);
+    final (aPart, bPart) = comparableMonths(a, b, now);
+    final cmp = compare(app.expenses, aPart, bPart);
+    final partial = a != b && (a == monthOf(now) || b == monthOf(now));
+    final daysSoFar = Period.month(now).elapsed(now).days;
 
     final topIds = cats.take(3).map((c) => c.categoryId).toList();
     final catTrend = categoryTrend(app.expenses, topIds, anchorMonth, 6);
@@ -153,7 +153,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(fmt.period(period), style: context.text.labelMedium),
               const SizedBox(height: 6),
-              Text(fmt.money(s.total), style: context.text.displaySmall),
+              FitText(fmt.money(s.total), style: context.text.displaySmall),
               const SizedBox(height: 22),
               StatRow([
                 Stat('Daily average', fmt.money(s.avgPerDay.round())),
@@ -267,10 +267,10 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
               ]),
               const SizedBox(height: 18),
               _CompareRow(label: 'Total spending', before: cmp.before, after: cmp.after, pct: cmp.pct, strong: true),
-              if (b == monthOf(now))
+              if (partial)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 6),
-                  child: Text('${fmt.monthName(b)} is in progress, so both months are compared over their first ${bElapsed.days} ${bElapsed.days == 1 ? 'day' : 'days'}.', style: context.text.labelSmall),
+                  child: Text('${fmt.monthName(now)} is in progress, so both months are compared over their first ${daysSoFar == 1 ? 'day' : '$daysSoFar days'}.', style: context.text.labelSmall),
                 ),
               const Divider(),
               for (final c in cmp.categories.take(8))
@@ -322,7 +322,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
           ]),
         ],
       ],
-      const SliverToBoxAdapter(child: SizedBox(height: navClearance)),
+      const SliverNavClearance(),
     ]);
   }
 

@@ -35,6 +35,7 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
+          flutter-version: '3.50.4' # the version the app is tested with; raise it on purpose
           cache: true
 
       - name: Signing key
@@ -48,6 +49,8 @@ jobs:
           keyAlias=${{ secrets.KEY_ALIAS }}
           keyPassword=${{ secrets.KEY_PASSWORD }}
           PROPS
+
+      - run: flutter test
 
       - run: flutter build apk --release
 

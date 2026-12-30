@@ -7,6 +7,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../core/format.dart' show Formatter;
 import '../data/models.dart';
 import 'native.dart';
 
@@ -25,17 +26,19 @@ Future<void> exportExpenses({
   final dir = await getTemporaryDirectory();
   final file = File(p.join(dir.path, '$name.${format.name}'));
   await file.writeAsString(switch (format) {
-    ExportFormat.csv => _csv(expenses, categories, currency),
+    ExportFormat.csv => expensesCsv(expenses, categories, currency),
     ExportFormat.json => backupJson(expenses, categories, currency),
   });
   await SharePlus.instance.share(ShareParams(files: [XFile(file.path)], subject: 'LifeSync – $label'));
 }
 
-String _csv(List<Expense> list, List<Category> cats, Currency c) {
+String expensesCsv(List<Expense> list, List<Category> cats, Currency c) {
   final names = {for (final x in cats) x.id: x.name};
   String cell(Object? v) {
-    final s = '${v ?? ''}';
-    return s.contains(RegExp(r'[",\n]')) ? '"${s.replaceAll('"', '""')}"' : s;
+    var s = '${v ?? ''}';
+    // Spreadsheets run cells that start like a formula; an apostrophe keeps them text.
+    if (s.startsWith(RegExp(r'[=+\-@\t\r]'))) s = "'$s";
+    return s.contains(RegExp(r'[",\r\n]')) ? '"${s.replaceAll('"', '""')}"' : s;
   }
 
   final rows = [
@@ -53,7 +56,8 @@ String _csv(List<Expense> list, List<Category> cats, Currency c) {
         e.notes ?? '',
       ],
   ];
-  return rows.map((r) => r.map(cell).join(',')).join('\n');
+  // The byte-order mark makes Excel read the file as UTF-8.
+  return '\uFEFF${rows.map((r) => r.map(cell).join(',')).join('\r\n')}';
 }
 
 String backupJson(List<Expense> expenses, List<Category> categories, Currency currency) => const JsonEncoder.withIndent('  ').convert({
@@ -65,17 +69,53 @@ String backupJson(List<Expense> expenses, List<Category> categories, Currency cu
   'expenses': [for (final e in expenses) e.toMap()],
 });
 
-typedef Backup = (List<Category>, List<Expense>);
+/// A parsed backup file.
+class Backup {
+  const Backup(this.categories, this.expenses, {this.currency, this.skipped = 0});
+  final List<Category> categories;
+  final List<Expense> expenses;
 
-/// Throws [FormatException] for files that aren't LifeSync backups.
+  /// Null when the file names no currency this app knows.
+  final Currency? currency;
+
+  /// Entries that were damaged and left out.
+  final int skipped;
+}
+
+/// Throws [FormatException] with a readable message for files that aren't
+/// LifeSync backups. Single damaged entries are skipped and counted.
 Backup parseBackup(String text) {
-  final data = jsonDecode(text);
-  if (data is! Map || data['app'] != 'LifeSync' || data['expenses'] is! List) {
-    throw const FormatException('This file is not a LifeSync backup.');
+  const notBackup = FormatException('This file is damaged or not a LifeSync backup.');
+  final Object? data;
+  try {
+    data = jsonDecode(text.startsWith('\uFEFF') ? text.substring(1) : text);
+  } on FormatException {
+    throw notBackup;
   }
-  final cats = [for (final m in (data['categories'] as List? ?? const [])) Category.fromMap(Map.from(m))];
-  final items = [for (final m in data['expenses'] as List) Expense.fromMap(Map.from(m))];
-  return (cats, items);
+  if (data is! Map || data['app'] != 'LifeSync' || data['expenses'] is! List) throw notBackup;
+
+  final currency = data['currency'];
+  var skipped = 0;
+  List<T> parse<T>(Object? list, T? Function(Map<String, Object?>) from) {
+    final out = <T>[];
+    for (final m in list is List ? list : const []) {
+      T? v;
+      try {
+        v = from(Map<String, Object?>.from(m as Map));
+      } catch (_) {
+        // Wrong or missing field; counted below.
+      }
+      v == null ? skipped++ : out.add(v);
+    }
+    return out;
+  }
+
+  final cats = parse(data['categories'], Category.fromMap);
+  final items = parse(data['expenses'], (m) {
+    final e = Expense.fromMap(m);
+    return e.amount > 0 && e.amount <= Formatter.maxAmount ? e : null;
+  });
+  return Backup(cats, items, currency: currencies.where((c) => c.code == currency).firstOrNull, skipped: skipped);
 }
 
 /// Lets the user pick a LifeSync JSON backup anywhere the system picker
@@ -90,15 +130,38 @@ const _autoPrefix = 'lifesync-backup-';
 const _keepAuto = 14;
 
 /// Writes today's backup into the backup folder (one file per day, the
-/// newest 14 kept). Older daily files are deleted.
-Future<void> writeAutoBackup(String folder, String json) async {
-  await Native.write(folder, '$_autoPrefix${DateFormat('yyyy-MM-dd').format(DateTime.now())}.json', json);
-  final auto = (await listBackups(folder)).where((b) => b.name.startsWith(_autoPrefix)).toList();
-  for (final old in auto.skip(_keepAuto)) {
-    await Native.delete(old.uri);
+/// newest 14 kept) and returns its name.
+///
+/// [lastFile] is the file this install wrote last. If today's file exists and
+/// isn't ours (the app was reinstalled, or another phone uses the folder) the
+/// backup goes to a new name, so the only good copy is never overwritten.
+Future<String> writeAutoBackup(String folder, String json, {String? lastFile}) async {
+  final now = DateTime.now();
+  final today = '$_autoPrefix${DateFormat('yyyy-MM-dd').format(now)}';
+  final existing = {for (final b in await listBackups(folder)) b.name};
+  final ours = lastFile != null && lastFile.startsWith(today);
+  final name = ours
+      ? lastFile
+      : existing.contains('$today.json')
+      ? '$today-${DateFormat('HHmmss').format(now)}.json'
+      : '$today.json';
+  await Native.write(folder, name, json);
+  try {
+    // By name, which starts with the date: some storage providers report no modified time.
+    final auto = (await listBackups(folder)).where((b) => b.name.startsWith(_autoPrefix) && b.name != name).toList()
+      ..sort((a, b) => b.name.compareTo(a.name));
+    for (final old in auto.skip(_keepAuto - 1)) {
+      await Native.delete(old.uri);
+    }
+  } catch (_) {
+    // Today's backup is safe; tidying up can wait for the next one.
   }
+  return name;
 }
 
 /// Every .json in the folder, newest first.
 Future<List<({String name, String uri, DateTime modified})>> listBackups(String folder) async =>
-    (await Native.list(folder))..sort((a, b) => b.modified.compareTo(a.modified));
+    (await Native.list(folder))..sort((a, b) {
+      final c = b.modified.compareTo(a.modified);
+      return c != 0 ? c : b.name.compareTo(a.name);
+    });

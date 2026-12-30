@@ -1,9 +1,12 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter/widgets.dart' show Color, ValueNotifier;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_timezone/flutter_timezone.dart';
-import 'package:timezone/data/latest.dart' as tzdata;
+// "latest_all" keeps the older names (Asia/Calcutta, Asia/Muscat, Asia/Kuwait...)
+// that many phones still report; the smaller "latest" file doesn't have them.
+import 'package:timezone/data/latest_all.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
 import '../data/models.dart';
@@ -17,47 +20,85 @@ class Reminders {
 
   static const _payload = 'add-expense';
 
+  /// Never throws: a phone without working notifications can still use the app.
   Future<void> init() async {
-    tzdata.initializeTimeZones();
     try {
-      final info = await FlutterTimezone.getLocalTimezone();
-      tz.setLocalLocation(tz.getLocation(info.identifier));
+      tzdata.initializeTimeZones();
+      await updateZone();
+      await _plugin.initialize(
+        settings: const InitializationSettings(
+          android: AndroidInitializationSettings('ic_stat_lifesync'),
+          iOS: DarwinInitializationSettings(requestAlertPermission: false, requestBadgePermission: false, requestSoundPermission: false),
+        ),
+        onDidReceiveNotificationResponse: (r) {
+          if (r.payload == _payload) openAddExpense.value = true;
+        },
+      );
+      final launch = await _plugin.getNotificationAppLaunchDetails();
+      if (launch?.didNotificationLaunchApp == true && launch?.notificationResponse?.payload == _payload) {
+        openAddExpense.value = true;
+      }
+    } catch (e) {
+      debugPrint('notifications unavailable: $e');
+    }
+  }
+
+  /// Reads the phone's time zone. True if it changed since the last call.
+  Future<bool> updateZone() async {
+    final before = tz.local.name;
+    try {
+      tz.setLocalLocation(tz.getLocation((await FlutterTimezone.getLocalTimezone()).identifier));
     } catch (_) {
-      // Unknown zone id: tz.local stays UTC and reminders drift by the offset.
-      // ponytail: acceptable fallback; the zone database covers real devices.
+      // Unknown name: use the fixed zone with the phone's current offset.
+      // Etc/GMT zones have an inverted sign and whole hours only.
+      final hours = DateTime.now().timeZoneOffset.inHours;
+      tz.setLocalLocation(tz.getLocation(hours == 0 ? 'Etc/GMT' : 'Etc/GMT${hours > 0 ? '-' : '+'}${hours.abs()}'));
     }
-    await _plugin.initialize(
-      settings: const InitializationSettings(
-        android: AndroidInitializationSettings('ic_stat_lifesync'),
-        iOS: DarwinInitializationSettings(requestAlertPermission: false, requestBadgePermission: false, requestSoundPermission: false),
-      ),
-      onDidReceiveNotificationResponse: (r) {
-        if (r.payload == _payload) openAddExpense.value = true;
-      },
-    );
-    final launch = await _plugin.getNotificationAppLaunchDetails();
-    if (launch?.didNotificationLaunchApp == true && launch?.notificationResponse?.payload == _payload) {
-      openAddExpense.value = true;
-    }
+    return tz.local.name != before;
   }
 
   /// Asked only when the user turns reminders on, never at startup.
   Future<bool> requestPermission() async {
-    if (Platform.isAndroid) {
-      return await _plugin
-              .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()
-              ?.requestNotificationsPermission() ??
+    try {
+      if (Platform.isAndroid) {
+        return await _plugin
+                .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()
+                ?.requestNotificationsPermission() ??
+            false;
+      }
+      return await _plugin.resolvePlatformSpecificImplementation<IOSFlutterLocalNotificationsPlugin>()?.requestPermissions(
+            alert: true,
+            sound: true,
+          ) ??
           false;
+    } catch (e) {
+      debugPrint('notification permission failed: $e');
+      return false;
     }
-    return await _plugin.resolvePlatformSpecificImplementation<IOSFlutterLocalNotificationsPlugin>()?.requestPermissions(
-          alert: true,
-          sound: true,
-        ) ??
-        false;
   }
 
-  /// One weekly notification per selected weekday (ids 1–7).
-  Future<void> schedule(Settings s) async {
+  Settings? _wanted;
+  Future<void>? _running;
+
+  /// One weekly notification per selected weekday (ids 1–7). Calls made while
+  /// one is running are merged, so the last settings always win.
+  Future<void> schedule(Settings s) {
+    _wanted = s;
+    return _running ??= () async {
+      while (_wanted != null) {
+        final next = _wanted!;
+        _wanted = null;
+        try {
+          await _schedule(next);
+        } catch (e) {
+          debugPrint('scheduling reminders failed: $e');
+        }
+      }
+      _running = null;
+    }();
+  }
+
+  Future<void> _schedule(Settings s) async {
     for (var day = 1; day <= 7; day++) {
       await _plugin.cancel(id: day);
     }

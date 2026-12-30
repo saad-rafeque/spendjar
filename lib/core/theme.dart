@@ -2,6 +2,9 @@ import 'dart:ui';
 
 import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show SystemUiOverlayStyle;
+
+import '../data/models.dart' show ColorTheme;
 
 /// Semantic colour tokens. Components read these, never raw hex.
 class Palette extends ThemeExtension<Palette> {
@@ -25,6 +28,9 @@ class Palette extends ThemeExtension<Palette> {
     required this.up,
     required this.down,
     required this.glow,
+    required this.glow2,
+    required this.toast,
+    required this.scheme,
     required this.dark,
   });
 
@@ -59,6 +65,15 @@ class Palette extends ThemeExtension<Palette> {
 
   /// Atmosphere light source.
   final Color glow;
+
+  /// Fainter second light, bottom left.
+  final Color glow2;
+
+  /// Background of snackbars and chart tooltips; always dark.
+  final Color toast;
+
+  /// Material colours for stock widgets (dialogs, pickers, menus).
+  final ColorScheme scheme;
   final bool dark;
 
   static const darkPalette = Palette(
@@ -81,6 +96,25 @@ class Palette extends ThemeExtension<Palette> {
     up: Color(0xFFE2A882),
     down: Color(0xFFA3CFA5),
     glow: Color(0xFFC5E063),
+    glow2: Color(0xFF5F8A7A),
+    toast: Color(0xFF262A22),
+    scheme: ColorScheme(
+      brightness: Brightness.dark,
+      primary: Color(0xFFC5E063),
+      onPrimary: Color(0xFF141710),
+      secondary: Color(0xFFC5E063),
+      onSecondary: Color(0xFF141710),
+      error: Color(0xFFE58A7A),
+      onError: Color(0xFF141710),
+      surface: Color(0xFF161914),
+      onSurface: Color(0xFFF1F2EC),
+      onSurfaceVariant: Color(0xFFA0A598),
+      outline: Color(0x12FFFFFF),
+      outlineVariant: Color(0x12FFFFFF),
+      surfaceContainerHighest: Color(0xFF22261F),
+      surfaceContainerHigh: Color(0xFF1D201A),
+      surfaceContainer: Color(0xFF191C16),
+    ),
     dark: true,
   );
 
@@ -104,8 +138,69 @@ class Palette extends ThemeExtension<Palette> {
     up: Color(0xFFA0522A),
     down: Color(0xFF3B7543),
     glow: Color(0xFFC5E063),
+    glow2: Color(0xFF9FC2B4),
+    toast: Color(0xFF1E211B),
+    scheme: ColorScheme(
+      brightness: Brightness.light,
+      primary: Color(0xFF4D640C),
+      onPrimary: Colors.white,
+      secondary: Color(0xFFC5E063),
+      onSecondary: Color(0xFF141710),
+      error: Color(0xFFB0412C),
+      onError: Colors.white,
+      surface: Color(0xFFFAFBF6),
+      onSurface: Color(0xFF14160F),
+      onSurfaceVariant: Color(0xFF575C51),
+      outline: Color(0x14000000),
+      outlineVariant: Color(0x14000000),
+      surfaceContainerHighest: Color(0xFFE8EAE2),
+      surfaceContainerHigh: Color(0xFFEEF0E8),
+      surfaceContainer: Color(0xFFF3F4EE),
+    ),
     dark: false,
   );
+
+  /// A Material 3 palette generated from one colour. Same roles as the lime
+  /// palettes: a bright fill with dark text on it in both modes.
+  factory Palette.fromSeed(Color seed, Brightness brightness) {
+    final s = ColorScheme.fromSeed(seedColor: seed, brightness: brightness);
+    final dark = brightness == Brightness.dark;
+    final base = dark ? darkPalette : lightPalette;
+    final bg = dark ? s.surfaceContainerLowest : s.surfaceContainerLow;
+    return Palette(
+      bg: bg,
+      glass: base.glass,
+      glassStrong: s.surfaceContainer.withValues(alpha: dark ? 0.8 : 0.9),
+      glassBorder: base.glassBorder,
+      glassHighlight: base.glassHighlight,
+      hairline: base.hairline,
+      field: base.field,
+      text: s.onSurface,
+      textMuted: s.onSurfaceVariant,
+      textFaint: Color.lerp(s.onSurfaceVariant, s.outline, dark ? 0.6 : 0.4)!,
+      accent: s.primaryFixedDim,
+      onAccent: s.onPrimaryFixed,
+      accentText: s.primary,
+      chart: dark ? s.primary : Color.lerp(s.primary, s.primaryFixedDim, 0.25)!,
+      chartMuted: s.primary.withValues(alpha: 0.2),
+      danger: s.error,
+      up: base.up,
+      down: base.down,
+      glow: s.primaryFixedDim,
+      glow2: s.tertiary,
+      toast: dark ? s.surfaceContainerHighest : s.inverseSurface,
+      scheme: s,
+      dark: dark,
+    );
+  }
+
+  /// [wallpaper] is the phone's own colour, when it has one. Without it the
+  /// wallpaper theme looks like the default.
+  factory Palette.of(ColorTheme theme, Brightness brightness, {int? wallpaper}) {
+    final seed = theme == ColorTheme.wallpaper ? wallpaper : theme.seed;
+    if (theme == ColorTheme.lime || seed == null) return brightness == Brightness.dark ? darkPalette : lightPalette;
+    return Palette.fromSeed(Color(seed), brightness);
+  }
 
   @override
   Palette copyWith() => this;
@@ -120,6 +215,12 @@ extension PaletteX on BuildContext {
 }
 
 const _tabular = [FontFeature.tabularFigures()];
+
+/// Status and navigation bar icons that stay visible on [Palette.bg].
+SystemUiOverlayStyle overlayStyle(Palette p) => (p.dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark).copyWith(
+      statusBarColor: Colors.transparent,
+      systemNavigationBarColor: Colors.transparent,
+    );
 
 ThemeData buildTheme(Palette p) {
   TextStyle s(double size, FontWeight w, {double ls = 0, double h = 1.35, Color? c, bool tabular = true}) => TextStyle(
@@ -147,23 +248,7 @@ ThemeData buildTheme(Palette p) {
     labelSmall: s(12, FontWeight.w500, ls: 0.2, c: p.textFaint, tabular: false),
   );
 
-  final scheme = ColorScheme(
-    brightness: p.dark ? Brightness.dark : Brightness.light,
-    primary: p.dark ? p.accent : p.accentText,
-    onPrimary: p.dark ? p.onAccent : Colors.white,
-    secondary: p.accent,
-    onSecondary: p.onAccent,
-    error: p.danger,
-    onError: Colors.white,
-    surface: p.dark ? const Color(0xFF161914) : const Color(0xFFFAFBF6),
-    onSurface: p.text,
-    onSurfaceVariant: p.textMuted,
-    outline: p.hairline,
-    outlineVariant: p.hairline,
-    surfaceContainerHighest: p.dark ? const Color(0xFF22261F) : const Color(0xFFE8EAE2),
-    surfaceContainerHigh: p.dark ? const Color(0xFF1D201A) : const Color(0xFFEEF0E8),
-    surfaceContainer: p.dark ? const Color(0xFF191C16) : const Color(0xFFF3F4EE),
-  );
+  final scheme = p.scheme;
 
   return ThemeData(
     useMaterial3: true,
@@ -180,6 +265,7 @@ ThemeData buildTheme(Palette p) {
       elevation: 0,
       scrolledUnderElevation: 0,
       foregroundColor: p.text,
+      systemOverlayStyle: overlayStyle(p),
       titleTextStyle: text.titleMedium,
       centerTitle: true,
     ),
@@ -218,7 +304,7 @@ ThemeData buildTheme(Palette p) {
     ),
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
-      backgroundColor: p.dark ? const Color(0xFF262A22) : const Color(0xFF1E211B),
+      backgroundColor: p.toast,
       contentTextStyle: text.bodyMedium!.copyWith(color: const Color(0xFFF1F2EC)),
       actionTextColor: p.accent,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
@@ -308,7 +394,7 @@ class Atmosphere extends StatelessWidget {
               center: const Alignment(-1.1, 0.75),
               radius: 1.1,
               colors: [
-                (p.dark ? const Color(0xFF5F8A7A) : const Color(0xFF9FC2B4)).withValues(alpha: p.dark ? 0.07 : 0.16),
+                p.glow2.withValues(alpha: p.dark ? 0.07 : 0.16),
                 const Color(0x00000000),
               ],
             ),
@@ -320,8 +406,9 @@ class Atmosphere extends StatelessWidget {
   }
 }
 
-/// Room left at the bottom of scrolling tabs so content clears the floating nav.
-const navClearance = 120.0;
+/// Room left at the bottom of scrolling tabs so the last row clears the nav
+/// bar (part of the bottom padding there) and the + button above it.
+double navClearance(BuildContext context) => MediaQuery.paddingOf(context).bottom + 58 + 16 + 12;
 
 /// Standard horizontal page gutter.
 const gutter = 20.0;

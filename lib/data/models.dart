@@ -79,6 +79,7 @@ class Expense {
         'title': title,
         'category_id': categoryId,
         'occurred_at': occurredAt.millisecondsSinceEpoch,
+        'occurred_local': occurredAt.toIso8601String(),
         'has_time': hasTime ? 1 : 0,
         'notes': notes,
         'payment_method': paymentMethod?.name,
@@ -92,7 +93,10 @@ class Expense {
         amount: m['amount'] as int,
         title: m['title'] as String,
         categoryId: m['category_id'] as String,
-        occurredAt: DateTime.fromMillisecondsSinceEpoch(m['occurred_at'] as int),
+        // The calendar date and time as the user entered them. `occurred_at` alone
+        // would move the expense to another day after changing time zone.
+        occurredAt: DateTime.tryParse(m['occurred_local'] as String? ?? '') ??
+            DateTime.fromMillisecondsSinceEpoch(m['occurred_at'] as int),
         hasTime: (m['has_time'] as int) == 1,
         notes: m['notes'] as String?,
         paymentMethod: PaymentMethod.fromName(m['payment_method'] as String?),
@@ -122,6 +126,8 @@ class Category {
   final int position;
 
   static const otherId = 'other';
+
+  bool sameLook(Category o) => name == o.name && icon == o.icon && color == o.color;
 
   Category copyWith({String? name, String? icon, int? color}) => Category(
         id: id,
@@ -190,6 +196,23 @@ Currency currencyFor(String code) =>
 
 enum AppThemeMode { system, light, dark }
 
+/// Colour themes. Everything except [lime] is a Material 3 scheme generated
+/// from [seed]; [wallpaper] takes its seed from the phone (Android 12+).
+enum ColorTheme {
+  lime('Lime', 0xFFC5E063),
+  wallpaper('Wallpaper', null),
+  ocean('Ocean', 0xFF1B6EC2),
+  violet('Violet', 0xFF6750A4),
+  rose('Rose', 0xFFB3265E),
+  sunset('Sunset', 0xFFC2571A),
+  forest('Forest', 0xFF2E7D4F),
+  teal('Teal', 0xFF00838F);
+
+  const ColorTheme(this.label, this.seed);
+  final String label;
+  final int? seed;
+}
+
 const reminderMessages = <String>[
   "Have you recorded today's expenses?",
   'A minute to log today’s spending?',
@@ -201,6 +224,7 @@ class Settings {
     this.onboarded = false,
     this.currencyCode = 'PKR',
     this.themeMode = AppThemeMode.dark,
+    this.colorTheme = ColorTheme.lime,
     this.reminderEnabled = true,
     this.reminderHour = 22,
     this.reminderMinute = 0,
@@ -211,6 +235,7 @@ class Settings {
   final bool onboarded;
   final String currencyCode;
   final AppThemeMode themeMode;
+  final ColorTheme colorTheme;
   final bool reminderEnabled;
   final int reminderHour;
   final int reminderMinute;
@@ -225,6 +250,7 @@ class Settings {
     bool? onboarded,
     String? currencyCode,
     AppThemeMode? themeMode,
+    ColorTheme? colorTheme,
     bool? reminderEnabled,
     int? reminderHour,
     int? reminderMinute,
@@ -235,6 +261,7 @@ class Settings {
         onboarded: onboarded ?? this.onboarded,
         currencyCode: currencyCode ?? this.currencyCode,
         themeMode: themeMode ?? this.themeMode,
+        colorTheme: colorTheme ?? this.colorTheme,
         reminderEnabled: reminderEnabled ?? this.reminderEnabled,
         reminderHour: reminderHour ?? this.reminderHour,
         reminderMinute: reminderMinute ?? this.reminderMinute,

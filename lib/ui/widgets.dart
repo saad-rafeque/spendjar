@@ -55,6 +55,27 @@ class CategoryBadge extends StatelessWidget {
   }
 }
 
+/// One line of text that shrinks instead of wrapping or being cut off. For
+/// amounts, where a missing digit is worse than a smaller one.
+class FitText extends StatelessWidget {
+  const FitText(this.text, {super.key, this.style, this.alignment = Alignment.centerLeft});
+  final String text;
+  final TextStyle? style;
+  final Alignment alignment;
+
+  @override
+  Widget build(BuildContext context) =>
+      FittedBox(fit: BoxFit.scaleDown, alignment: alignment, child: Text(text, style: style, maxLines: 1, softWrap: false));
+}
+
+/// Space at the end of a scrolling tab, see [navClearance].
+class SliverNavClearance extends StatelessWidget {
+  const SliverNavClearance({super.key});
+
+  @override
+  Widget build(BuildContext context) => SliverToBoxAdapter(child: SizedBox(height: navClearance(context)));
+}
+
 class CategoryDot extends StatelessWidget {
   const CategoryDot(this.color, {super.key, this.size = 8});
   final Color color;
@@ -118,8 +139,11 @@ class ExpenseRow extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 12),
-              Text(fmt.money(expense.amount, negative: true),
-                  style: context.text.bodyLarge!.copyWith(fontWeight: FontWeight.w500)),
+              ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.42),
+                child: FitText(fmt.money(expense.amount, negative: true),
+                    style: context.text.bodyLarge!.copyWith(fontWeight: FontWeight.w500), alignment: Alignment.centerRight),
+              ),
             ],
           ),
         ),
@@ -174,7 +198,11 @@ class DayHeader extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(gutter, 22, gutter, 6),
         child: Row(children: [
           Expanded(child: Text(fmt.relativeDay(day), style: context.text.titleSmall)),
-          Text(fmt.money(total), style: context.text.labelMedium),
+          const SizedBox(width: 12),
+          ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.45),
+            child: FitText(fmt.money(total), style: context.text.labelMedium, alignment: Alignment.centerRight),
+          ),
         ]),
       );
 }
@@ -208,23 +236,27 @@ class Stat extends StatelessWidget {
         children: [
           Text(label, style: context.text.labelMedium),
           const SizedBox(height: 4),
-          Text(value, style: context.text.titleMedium, maxLines: 1, overflow: TextOverflow.ellipsis),
+          FitText(value, style: context.text.titleMedium),
           if (detail != null) ...[
             const SizedBox(height: 1),
-            Text(detail!, style: context.text.labelSmall, maxLines: 1, overflow: TextOverflow.ellipsis),
+            Text(detail!, style: context.text.labelSmall, maxLines: 2, overflow: TextOverflow.ellipsis),
           ],
         ],
       );
 }
 
-/// Row of stats separated by hairlines.
+/// Row of stats separated by hairlines; a column when the text is very large.
 class StatRow extends StatelessWidget {
   const StatRow(this.stats, {super.key});
   final List<Stat> stats;
 
   @override
-  Widget build(BuildContext context) => IntrinsicHeight(
-        child: Row(children: [
+  Widget build(BuildContext context) => MediaQuery.textScalerOf(context).scale(10) > 15
+      ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          for (final (i, s) in stats.indexed) Padding(padding: EdgeInsets.only(top: i == 0 ? 0 : 14), child: s),
+        ])
+      : IntrinsicHeight(
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           for (var i = 0; i < stats.length; i++) ...[
             if (i > 0) VerticalDivider(color: context.palette.hairline, width: 28),
             Expanded(child: stats[i]),
@@ -310,12 +342,16 @@ class Pill extends StatelessWidget {
               padding: EdgeInsets.fromLTRB(leading == null ? 16 : 12, 9, 16, 9),
               child: Row(mainAxisSize: MainAxisSize.min, children: [
                 if (leading != null) ...[leading!, const SizedBox(width: 8)],
-                Text(label,
-                    style: context.text.labelLarge!.copyWith(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w500,
-                      color: selected ? p.onAccent : p.text,
-                    )),
+                Flexible(
+                  child: Text(label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: context.text.labelLarge!.copyWith(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w500,
+                        color: selected ? p.onAccent : p.text,
+                      )),
+                ),
               ]),
             ),
           ),
@@ -368,12 +404,15 @@ class Segmented<T> extends StatelessWidget {
                   child: InkWell(
                     borderRadius: BorderRadius.circular(10),
                     onTap: () => onSelected(v),
-                    child: Center(
-                      child: Text(label(v),
-                          style: context.text.labelLarge!.copyWith(
-                            fontSize: 14,
-                            color: v == selected ? p.text : p.textMuted,
-                          )),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                      child: Center(
+                        child: FitText(label(v),
+                            style: context.text.labelLarge!.copyWith(
+                              fontSize: 14,
+                              color: v == selected ? p.text : p.textMuted,
+                            )),
+                      ),
                     ),
                   ),
                 ),

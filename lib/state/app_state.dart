@@ -12,6 +12,7 @@ import '../domain/analytics.dart';
 import '../services/data_transfer.dart';
 import '../services/native.dart';
 import '../services/reminders.dart';
+import '../services/updater.dart';
 
 /// Single source of truth for the UI. Holds the raw expense list in memory;
 /// all totals and charts are derived from it on demand (see domain/analytics).
@@ -21,12 +22,17 @@ class AppState extends ChangeNotifier {
   AppState(this._repo, this._store, this.reminders, this.settings, this.categories, this.expenses) {
     fmt.currency = settings.currency;
     addListener(() {
+      _dirty = true;
       _syncTimer?.cancel();
       _syncTimer = Timer(const Duration(seconds: 1), sync);
     });
   }
 
   Timer? _syncTimer;
+  bool _dirty = false;
+  DateTime _day = dayOf(DateTime.now());
+
+  Updater updater = Updater();
 
   static Future<AppState> load() async {
     final repo = await Repository.open();
@@ -34,6 +40,8 @@ class AppState extends ChangeNotifier {
     final reminders = Reminders();
     await reminders.init();
     final settings = store.load();
+    // Alarms don't survive a force stop, and must follow the phone's time zone.
+    if (settings.onboarded) unawaited(reminders.schedule(settings));
     return AppState(repo, store, reminders, settings, await repo.categories(), await repo.expenses());
   }
 
@@ -56,13 +64,12 @@ class AppState extends ChangeNotifier {
 
   String categoryName(String id) => category(id).name;
 
+  /// Moves the expense to "Other" if its category has been deleted meanwhile
+  /// (for example when undoing a delete).
   Future<void> saveExpense(Expense e) async {
+    if (!categories.any((c) => c.id == e.categoryId)) e = e.copyWith(categoryId: Category.otherId);
     await _repo.saveExpense(e);
-    expenses = [...expenses.where((x) => x.id != e.id), e]
-      ..sort((a, b) {
-        final c = b.occurredAt.compareTo(a.occurredAt);
-        return c != 0 ? c : b.createdAt.compareTo(a.createdAt);
-      });
+    expenses = [...expenses.where((x) => x.id != e.id), e]..sort(newestFirst);
     notifyListeners();
   }
 
@@ -86,15 +93,51 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Returns the number of expenses imported.
-  Future<int> import(List<Category> cats, List<Expense> items) async {
-    final known = {...categories.map((c) => c.id), ...cats.map((c) => c.id)};
-    final safe = [for (final e in items) known.contains(e.categoryId) ? e : e.copyWith(categoryId: Category.otherId)];
-    await _repo.import(cats, safe);
+  /// Merges a backup into the current data and returns the number of expenses
+  /// added or updated. Nothing newer on this phone is overwritten:
+  ///  * an expense that exists here with a later edit is kept;
+  ///  * a built-in category takes the backup's name, icon and colour only if it
+  ///    was never customised here;
+  ///  * a category with the same name as one here is merged into it;
+  ///  * [currency] applies only when there are no expenses here yet.
+  Future<int> import(List<Category> cats, List<Expense> items, {Currency? currency}) async {
+    final local = {for (final c in categories) c.id: c};
+    final byName = {for (final c in categories) c.name.toLowerCase(): c.id};
+    final target = {for (final id in local.keys) id: id};
+    final save = <Category>[];
+    for (final c in cats) {
+      final mine = local[c.id];
+      final sameName = byName[c.name.toLowerCase()];
+      if (mine != null) {
+        final untouched = defaultCategories.any((d) => d.id == c.id && d.sameLook(mine));
+        if (untouched && !c.sameLook(mine) && (sameName == null || sameName == c.id)) {
+          save.add(c);
+          byName[c.name.toLowerCase()] = c.id;
+        }
+      } else if (sameName != null) {
+        target[c.id] = sameName;
+      } else {
+        save.add(c);
+        target[c.id] = c.id;
+        byName[c.name.toLowerCase()] = c.id;
+      }
+    }
+    final existing = {for (final e in expenses) e.id: e};
+    final merged = [
+      for (final e in items)
+        if (existing[e.id] == null || !existing[e.id]!.updatedAt.isAfter(e.updatedAt))
+          e.copyWith(categoryId: target[e.categoryId] ?? Category.otherId),
+    ];
+    final firstData = expenses.isEmpty;
+    await _repo.import(save, merged);
     categories = await _repo.categories();
     expenses = await _repo.expenses();
-    notifyListeners();
-    return safe.length;
+    if (firstData && currency != null && currency.code != settings.currencyCode) {
+      await updateSettings(settings.copyWith(currencyCode: currency.code));
+    } else {
+      notifyListeners();
+    }
+    return merged.length;
   }
 
   Future<void> updateSettings(Settings s) async {
@@ -115,15 +158,60 @@ class AppState extends ChangeNotifier {
 
   String? get backupFolder => _store.backupFolder;
 
-  /// Remembers [folder] for automatic backups and writes one right away.
+  /// True while the last automatic backup could not be written.
+  bool backupFailed = false;
+
+  /// Remembers [folder] for automatic backups and writes one a second later.
+  /// Null turns automatic backup off; existing files stay in the folder.
   Future<void> setBackupFolder(String? folder) async {
     await _store.setBackupFolder(folder);
+    await _store.setLastBackupFile(null);
+    backupFailed = false;
     notifyListeners();
   }
 
+  String? get seenUpdate => _store.seenUpdate;
+  Future<void> setSeenUpdate(String version) => _store.setSeenUpdate(version);
+
+  /// Rebuilds the UI when the calendar day has changed since the last call,
+  /// so "Today" and the current month never show yesterday's.
+  void refreshDay() {
+    final today = dayOf(DateTime.now());
+    if (today == _day) return;
+    _day = today;
+    notifyListeners();
+  }
+
+  /// The app is back in front: catch up with the date, time zone and wallpaper.
+  Future<void> onResumed() async {
+    refreshDay();
+    try {
+      await Native.refreshWallpaper();
+      if (await reminders.updateZone() && settings.onboarded) await reminders.schedule(settings);
+    } catch (e) {
+      debugPrint('resume refresh failed: $e');
+    }
+  }
+
+  /// The app is leaving the screen and may be killed: write pending changes now.
+  Future<void> flush() async {
+    if (_dirty) await sync();
+  }
+
+  Future<void>? _syncing;
+
   /// Pushes the latest data to the home-screen widget and the backup folder.
-  /// Runs a second after any change.
+  /// Runs a second after any change; runs never overlap.
   Future<void> sync() async {
+    while (_syncing != null) {
+      await _syncing;
+    }
+    await (_syncing = _sync().whenComplete(() => _syncing = null));
+  }
+
+  Future<void> _sync() async {
+    _syncTimer?.cancel();
+    _dirty = false;
     try {
       await Native.updateWidget(jsonEncode(widgetData(DateTime.now())));
     } catch (e) {
@@ -132,24 +220,55 @@ class AppState extends ChangeNotifier {
     final folder = backupFolder;
     if (folder == null || expenses.isEmpty) return;
     try {
-      await writeAutoBackup(folder, backupJson(expenses.reversed.toList(), categories, settings.currency));
+      final last = _store.lastBackupFile;
+      final name = await writeAutoBackup(
+        folder,
+        backupJson(expenses.reversed.toList(), categories, settings.currency),
+        lastFile: last,
+      );
+      if (name != last) await _store.setLastBackupFile(name);
+      _setBackupFailed(false);
     } catch (e) {
       // Folder deleted or permission revoked: keep the setting so the user
-      // sees it in Settings and can pick a new one.
+      // sees the problem in Settings and can pick a new one.
       debugPrint('auto backup failed: $e');
+      _setBackupFailed(true);
     }
   }
 
+  void _setBackupFailed(bool failed) {
+    if (backupFailed == failed) return;
+    backupFailed = failed;
+    super.notifyListeners();
+    // Only a status change: nothing new to sync.
+    _syncTimer?.cancel();
+    _dirty = false;
+  }
+
   /// What the widget shows: totals, a 7-day chart (oldest first, minor
-  /// units) and the latest three expenses.
-  Map<String, Object> widgetData(DateTime now) {
-    final week = [for (var i = 6; i >= 0; i--) totalOf(inPeriod(expenses, Period(addDays(now, -i), addDays(now, -i + 1))))];
+  /// units) and the latest three expenses. `days` holds the totals as they
+  /// will read on each of the next [_widgetDays] days, so the widget rolls
+  /// over at midnight without the app being opened.
+  Map<String, Object> widgetData(DateTime now) => {
+    'days': [
+      for (var ahead = 0; ahead < _widgetDays; ahead++)
+        if (addDays(now, ahead) case final day) {'date': _isoDay(day), ..._widgetTotals(day)},
+    ],
+    'recent': [for (final e in expenses.take(3)) '${e.title} · ${fmt.money(e.amount)}'],
+  };
+
+  /// After this many days without opening the app, week and month are both zero.
+  static const _widgetDays = 32;
+
+  static String _isoDay(DateTime d) => '${d.year}-${'${d.month}'.padLeft(2, '0')}-${'${d.day}'.padLeft(2, '0')}';
+
+  Map<String, Object> _widgetTotals(DateTime day) {
+    final week = [for (final d in dailyTotals(expenses, Period.lastDays(7, day))) d.total];
     return {
       'today': fmt.money(week.last),
-      'month': fmt.money(totalOf(inPeriod(expenses, Period.month(now)))),
+      'month': fmt.money(totalOf(inPeriod(expenses, Period.month(day)))),
       'week': week,
       'weekTotal': fmt.money(week.fold(0, (a, b) => a + b)),
-      'recent': [for (final e in expenses.take(3)) '${e.title} · ${fmt.money(e.amount)}'],
     };
   }
 

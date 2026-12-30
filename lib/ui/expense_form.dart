@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -9,13 +11,20 @@ import '../domain/analytics.dart';
 import '../state/app_state.dart';
 import 'widgets.dart';
 
-Future<void> openExpenseForm(BuildContext context, {Expense? expense, String? categoryId}) =>
-    Navigator.of(context, rootNavigator: true).push(
-      MaterialPageRoute(
-        fullscreenDialog: true,
-        builder: (_) => ExpenseForm(expense: expense, categoryId: categoryId),
-      ),
-    );
+bool _formOpen = false;
+
+/// Opens the form. Does nothing if one is already open, so tapping the widget
+/// or a reminder never hides a half-typed expense behind a second form.
+Future<void> openExpenseForm(BuildContext context, {Expense? expense, String? categoryId}) async {
+  if (_formOpen) return;
+  _formOpen = true; // cleared when the form is disposed
+  await Navigator.of(context, rootNavigator: true).push(
+    MaterialPageRoute(
+      fullscreenDialog: true,
+      builder: (_) => ExpenseForm(expense: expense, categoryId: categoryId),
+    ),
+  );
+}
 
 /// Add or edit an expense. Built for speed: amount is focused, today and the
 /// current time are preselected, and recent titles fill in one tap.
@@ -34,7 +43,7 @@ class _ExpenseFormState extends State<ExpenseForm> {
   late final _amount = TextEditingController(text: widget.expense == null ? '' : Formatter.inputAmount(widget.expense!.amount));
   late final _title = TextEditingController(text: widget.expense?.title ?? '');
   late final _notes = TextEditingController(text: widget.expense?.notes ?? '');
-  late String _categoryId = widget.expense?.categoryId ?? widget.categoryId ?? 'food';
+  late String _categoryId = _initialCategory();
   late DateTime _date = dayOf(widget.expense?.occurredAt ?? DateTime.now());
   late TimeOfDay? _time = widget.expense == null
       ? TimeOfDay.now()
@@ -48,8 +57,16 @@ class _ExpenseFormState extends State<ExpenseForm> {
 
   bool get _editing => widget.expense != null;
 
+  /// The expense's or preset category, else Food; the first one left if that was deleted.
+  String _initialCategory() {
+    final cats = AppScope.read(context).categories;
+    final want = widget.expense?.categoryId ?? widget.categoryId ?? 'food';
+    return cats.any((c) => c.id == want) || cats.isEmpty ? want : cats.first.id;
+  }
+
   @override
   void dispose() {
+    _formOpen = false;
     _amount.dispose();
     _title.dispose();
     _notes.dispose();
@@ -74,6 +91,10 @@ class _ExpenseFormState extends State<ExpenseForm> {
     final amount = Formatter.parseAmount(_amount.text);
     if (amount == null) {
       setState(() => _amountError = 'Enter an amount greater than zero');
+      return;
+    }
+    if (amount > Formatter.maxAmount) {
+      setState(() => _amountError = 'That amount is too large');
       return;
     }
     setState(() => _saving = true);
@@ -108,13 +129,27 @@ class _ExpenseFormState extends State<ExpenseForm> {
           createdAt: now,
           updatedAt: now,
         );
-    await app.saveExpense(e);
+    try {
+      await app.saveExpense(e);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _saving = false);
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('The expense could not be saved. Please try again.')));
+      return;
+    }
     HapticFeedback.lightImpact();
     if (mounted) Navigator.pop(context);
   }
 
   Future<void> _pickDate() async {
-    final d = await showDatePicker(context: context, initialDate: _date, firstDate: DateTime(2000), lastDate: DateTime.now());
+    // Restored expenses can lie outside the usual range; the picker must still open.
+    final now = DateTime.now(), first = DateTime(2000);
+    final d = await showDatePicker(
+      context: context,
+      initialDate: _date,
+      firstDate: _date.isBefore(first) ? _date : first,
+      lastDate: _date.isAfter(now) ? _date : now,
+    );
     if (d != null) setState(() => _date = d);
   }
 
@@ -128,6 +163,9 @@ class _ExpenseFormState extends State<ExpenseForm> {
     final app = AppScope.of(context);
     final p = context.palette;
     final today = dayOf(DateTime.now());
+    // Long amounts shrink so every digit stays visible.
+    final roomFor = 9 / MediaQuery.textScalerOf(context).scale(1);
+    final double amountSize = 46.0 * math.min(1.0, roomFor / math.max(1, _amount.text.length)).toDouble();
     final yesterday = addDays(today, -1);
     final suggestions = _editing ? const <(String, String)>[] : _suggestions(app);
 
@@ -160,18 +198,17 @@ class _ExpenseFormState extends State<ExpenseForm> {
                     children: [
                       Text(app.settings.currency.symbol, style: context.text.headlineSmall!.copyWith(color: p.textMuted)),
                       const SizedBox(width: 8),
-                      IntrinsicWidth(
+                      Flexible(
+                        child: IntrinsicWidth(
                         child: TextField(
                           controller: _amount,
                           autofocus: !_editing,
                           textAlign: TextAlign.center,
                           keyboardType: const TextInputType.numberWithOptions(decimal: true),
                           inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))],
-                          style: context.text.displaySmall!.copyWith(fontSize: 46),
+                          style: context.text.displaySmall!.copyWith(fontSize: amountSize),
                           cursorColor: p.accentText,
-                          onChanged: (_) {
-                            if (_amountError != null) setState(() => _amountError = null);
-                          },
+                          onChanged: (_) => setState(() => _amountError = null),
                           decoration: InputDecoration(
                             hintText: '0',
                             hintStyle: context.text.displaySmall!.copyWith(fontSize: 46, color: p.textFaint.withValues(alpha: 0.6)),
@@ -182,6 +219,7 @@ class _ExpenseFormState extends State<ExpenseForm> {
                             contentPadding: const EdgeInsets.symmetric(vertical: 6),
                             constraints: const BoxConstraints(minWidth: 60),
                           ),
+                        ),
                         ),
                       ),
                     ],
@@ -212,6 +250,7 @@ class _ExpenseFormState extends State<ExpenseForm> {
                   floatingLabelBehavior: FloatingLabelBehavior.always,
                   helperText: _title.text.isEmpty ? 'Optional. The category name is used if left empty.' : null,
                   helperStyle: context.text.labelSmall,
+                  helperMaxLines: 3,
                 ),
                 onChanged: (_) => setState(() {}),
               ),
@@ -219,7 +258,7 @@ class _ExpenseFormState extends State<ExpenseForm> {
             if (suggestions.isNotEmpty) ...[
               const SizedBox(height: 10),
               SizedBox(
-                height: 40,
+                height: MediaQuery.textScalerOf(context).scale(20) + 22,
                 child: ListView.separated(
                   scrollDirection: Axis.horizontal,
                   padding: const EdgeInsets.symmetric(horizontal: gutter),
@@ -250,7 +289,7 @@ class _ExpenseFormState extends State<ExpenseForm> {
                     Pill(
                       label: c.name,
                       selected: c.id == _categoryId,
-                      leading: Icon(categoryIcons[c.icon], size: 16, color: c.id == _categoryId ? p.onAccent : Color(c.color)),
+                      leading: Icon(categoryIcons[c.icon] ?? LucideIcons.circleEllipsis, size: 16, color: c.id == _categoryId ? p.onAccent : Color(c.color)),
                       onTap: () => setState(() => _categoryId = c.id),
                     ),
                 ],

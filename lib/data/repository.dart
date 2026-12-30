@@ -1,6 +1,7 @@
 import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 
+import '../domain/analytics.dart' show newestFirst;
 import 'models.dart';
 
 /// SQLite persistence for expenses and categories. Nothing here knows about
@@ -12,7 +13,7 @@ class Repository {
   static Future<Repository> open() async {
     final db = await openDatabase(
       p.join(await getDatabasesPath(), 'lifesync.db'),
-      version: 1,
+      version: 2,
       onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
       onCreate: (db, _) async {
         await db.execute('''
@@ -30,6 +31,7 @@ class Repository {
             title TEXT NOT NULL,
             category_id TEXT NOT NULL REFERENCES categories(id),
             occurred_at INTEGER NOT NULL,
+            occurred_local TEXT,
             has_time INTEGER NOT NULL DEFAULT 0,
             notes TEXT,
             payment_method TEXT,
@@ -44,18 +46,25 @@ class Repository {
         }
         await batch.commit(noResult: true);
       },
-      // Future schema changes (budgets, income, goals) go in onUpgrade with
-      // a bumped version; existing rows are never dropped.
+      // Schema changes bump the version; existing rows are never dropped.
+      onUpgrade: (db, from, _) async {
+        if (from < 2) {
+          await db.execute('ALTER TABLE expenses ADD COLUMN occurred_local TEXT');
+          final batch = db.batch();
+          for (final row in await db.query('expenses', columns: ['id', 'occurred_at'])) {
+            final at = DateTime.fromMillisecondsSinceEpoch(row['occurred_at'] as int);
+            batch.update('expenses', {'occurred_local': at.toIso8601String()}, where: 'id = ?', whereArgs: [row['id']]);
+          }
+          await batch.commit(noResult: true);
+        }
+      },
     );
     return Repository(db);
   }
 
-  Future<List<Expense>> expenses() async => (await _db.query(
-        'expenses',
-        orderBy: 'occurred_at DESC, created_at DESC',
-      ))
-          .map(Expense.fromMap)
-          .toList();
+  /// Newest first.
+  Future<List<Expense>> expenses() async =>
+      (await _db.query('expenses')).map(Expense.fromMap).toList()..sort(newestFirst);
 
   Future<List<Category>> categories() async =>
       (await _db.query('categories', orderBy: 'position, name')).map(Category.fromMap).toList();
@@ -77,10 +86,11 @@ class Repository {
       });
 
   /// Inserts or replaces by id, so re-importing the same backup is harmless.
+  /// The caller decides which rows win.
   Future<void> import(List<Category> cats, List<Expense> items) => _db.transaction((tx) async {
         final b = tx.batch();
         for (final c in cats) {
-          b.insert('categories', c.toMap(), conflictAlgorithm: ConflictAlgorithm.ignore);
+          b.insert('categories', c.toMap(), conflictAlgorithm: ConflictAlgorithm.replace);
         }
         for (final e in items) {
           b.insert('expenses', e.toMap(), conflictAlgorithm: ConflictAlgorithm.replace);

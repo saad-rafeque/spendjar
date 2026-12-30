@@ -97,6 +97,12 @@ class Summary {
 List<Expense> inPeriod(List<Expense> all, Period p) =>
     all.where((e) => p.contains(e.occurredAt)).toList();
 
+/// List order used everywhere: latest day first, then latest entry.
+int newestFirst(Expense a, Expense b) {
+  final c = b.occurredAt.compareTo(a.occurredAt);
+  return c != 0 ? c : b.createdAt.compareTo(a.createdAt);
+}
+
 int totalOf(Iterable<Expense> list) => list.fold(0, (s, e) => s + e.amount);
 
 /// Every day of [p] with its total, including zero days.
@@ -202,15 +208,20 @@ Comparison compare(List<Expense> all, Period before, Period after) {
   );
 }
 
-/// The month-to-date of [month] versus the same number of days at the start
-/// of the previous month. Avoids comparing a partial month to a full one.
-(Period, Period) samePointLastMonth(DateTime month, DateTime now) {
-  final cur = Period.month(month).elapsed(now);
-  final prevStart = addMonths(monthOf(month), -1);
-  final prevFull = Period.month(prevStart);
-  final prevEnd = addDays(prevStart, cur.days);
-  return (Period(prevStart, prevEnd.isAfter(prevFull.end) ? prevFull.end : prevEnd), cur);
+/// Two months ready to compare. If either is still in progress, both are cut
+/// to the same number of days; two finished months are compared in full.
+(Period, Period) comparableMonths(DateTime a, DateTime b, DateTime now) {
+  final pa = Period.month(a), pb = Period.month(b);
+  final current = Period.month(now);
+  if (pa != current && pb != current) return (pa, pb);
+  final days = current.elapsed(now).days;
+  Period cut(Period p) => p.days <= days ? p : Period(p.start, addDays(p.start, days));
+  return (cut(pa), cut(pb));
 }
+
+/// [month] versus the one before it, see [comparableMonths].
+(Period, Period) samePointLastMonth(DateTime month, DateTime now) =>
+    comparableMonths(addMonths(monthOf(month), -1), month, now);
 
 /// Per-category monthly totals for the last [months] months ending at [to].
 Map<String, List<int>> categoryTrend(List<Expense> all, List<String> ids, DateTime to, int months) {
@@ -339,25 +350,22 @@ List<Expense> applyFilter(
   String Function(String categoryId) categoryName,
 ) {
   final q = f.query.trim().toLowerCase();
+  var (min, max) = (f.min, f.max);
+  if (min != null && max != null && min > max) (min, max) = (max, min);
   final out = all.where((e) {
     if (f.period != null && !f.period!.contains(e.occurredAt)) return false;
     if (f.categories.isNotEmpty && !f.categories.contains(e.categoryId)) return false;
     if (f.methods.isNotEmpty && !f.methods.contains(e.paymentMethod)) return false;
-    if (f.min != null && e.amount < f.min!) return false;
-    if (f.max != null && e.amount > f.max!) return false;
+    if (min != null && e.amount < min) return false;
+    if (max != null && e.amount > max) return false;
     if (q.isEmpty) return true;
     return e.title.toLowerCase().contains(q) ||
         categoryName(e.categoryId).toLowerCase().contains(q) ||
         (e.notes?.toLowerCase().contains(q) ?? false);
   }).toList();
-  int byDate(Expense a, Expense b) {
-    final c = a.occurredAt.compareTo(b.occurredAt);
-    return c != 0 ? c : a.createdAt.compareTo(b.createdAt);
-  }
-
   out.sort(switch (f.sort) {
-    SortOrder.newest => (a, b) => byDate(b, a),
-    SortOrder.oldest => byDate,
+    SortOrder.newest => newestFirst,
+    SortOrder.oldest => (a, b) => newestFirst(b, a),
     SortOrder.highest => (a, b) => b.amount.compareTo(a.amount),
     SortOrder.lowest => (a, b) => a.amount.compareTo(b.amount),
   });

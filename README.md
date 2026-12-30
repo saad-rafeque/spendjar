@@ -11,8 +11,9 @@ A personal expense journal and analytics app built with Flutter. Log what you sp
 - **Categories** – nine defaults (Food, Transport, Shopping, Bills, Entertainment, Health, Education, Travel, Other); add, edit or delete your own with a custom icon and colour.
 - **Daily reminders** – OS-scheduled local notifications (fire while the app is closed) on the weekdays and time you choose, with a selectable message. Tapping one opens *Add expense*. Permission is requested only when you turn reminders on.
 - **Export / import** – export to CSV (for spreadsheets) or JSON (full backup); restore from a JSON backup.
+- **In-app updates (Android)** – checks this repo's releases on launch and once a day in the background, notifies about a new version, then downloads, verifies and installs it from inside the app.
 - **Currencies** – PKR (default), USD, GBP, EUR, AED, SAR, INR.
-- **Themes** – system, light or dark (dark by default).
+- **Themes** – system, light or dark (dark by default), in eight Material 3 colour themes; *Wallpaper* follows the phone's own colours (Android 12+).
 
 ## Tech stack
 
@@ -61,12 +62,13 @@ lib/
   services/
     reminders.dart     Scheduled local notifications
     data_transfer.dart CSV / JSON export and JSON import
+    updater.dart       Finds, downloads and verifies new releases
   state/
     app_state.dart     App-wide state (AppScope)
   ui/                  Screens: shell (tab bar), home, expenses, expense form/detail,
                        analytics, charts, history, settings, onboarding, shared widgets
 test/
-  analytics_test.dart  Unit tests for the analytics layer
+  *_test.dart          Unit tests: analytics, amounts, backups, database upgrade, themes, updater
 assets/                Logo and Inter font family
 ```
 
@@ -79,11 +81,11 @@ assets/                Logo and Inter font family
 
 ## Data and privacy
 
-Everything lives locally: expenses and categories in a SQLite database, preferences in shared preferences. There is no account, server or analytics. Data leaves the device only when you export it, or into the folder you pick for automatic backup. The only network request is the update check against this repo's GitHub releases.
+Everything lives locally: expenses and categories in a SQLite database, preferences in shared preferences. There is no account, server or analytics. Data leaves the device only when you export it, or into the folder you pick for automatic backup. The only network requests are the update check against this repo's GitHub releases and the download of an update you choose to install.
 
 ### Automatic backup (Android)
 
-Settings → Data → *Automatic backup* asks for a folder (e.g. `Documents/LifeSync`). A second after any change the app writes `lifesync-backup-YYYY-MM-DD.json` there (one per day, newest 14 kept). The folder survives uninstalling: after a reinstall, *Restore from backup* (also offered on the first screen) → *Choose backup folder* → pick the same folder and the backups are listed. Google Drive can't be picked as a folder; share a JSON export to Drive instead and use *Browse files* to restore it.
+Settings → Data → *Automatic backup* asks for a folder (e.g. `Documents/LifeSync`). A second after any change the app writes `lifesync-backup-YYYY-MM-DD.json` there (one per day, newest 14 kept). A file it did not write itself, such as one from before a reinstall, is never overwritten. The folder survives uninstalling: after a reinstall, *Restore from backup* (also offered on the first screen) → *Choose backup folder* → pick the same folder and the backups are listed. Google Drive can't be picked as a folder; share a JSON export to Drive instead and use *Browse files* to restore it.
 
 ### Backup format
 
@@ -96,7 +98,7 @@ The JSON export is the full-fidelity backup:
   "exportedAt": "2026-01-31T22:00:00.000",
   "currency": "PKR",
   "categories": [ { "id": "food", "name": "Food", "icon": "food", "color": 4291998844, "position": 0 } ],
-  "expenses":   [ { "id": "…", "amount": 12500, "title": "Lunch", "category_id": "food", "occurred_at": 1769890000000, "…": "…" } ]
+  "expenses":   [ { "id": "…", "amount": 12500, "title": "Lunch", "category_id": "food", "occurred_at": 1769890000000, "occurred_local": "2026-01-31T21:06:40.000", "…": "…" } ]
 }
 ```
 
@@ -104,11 +106,18 @@ CSV columns: `Date, Time, Title, Category, Amount, Currency, Payment method, Rec
 
 ## Home-screen widget (Android)
 
-Long-press the home screen → Widgets → LifeSync. One row tall: a **+** button and your four most-used categories; tapping one opens *Add expense* with that category picked. Two or more rows: also today's and this month's totals and the three latest expenses.
+Long-press the home screen → Widgets → LifeSync. One row tall: a **+** button (*Add expense*) and a chart of the last seven days. Two or more rows: also today's and this month's totals and the three latest expenses.
 
 ## Releasing
 
-The app checks `releases/latest` of this GitHub repo on launch (and from Settings → About) and offers to download the newer APK.
+The app checks `releases/latest` of the repo named in `releasesRepo` (`lib/services/updater.dart`):
+
+- on launch, on return after six hours, and from Settings → About. Each new version is offered once, then stays under Settings → About;
+- once a day in the background (`UpdateJob`), which posts a notification if notifications are allowed for LifeSync.
+
+*Update now* downloads the release's `.apk`, checks its size, SHA-256 (as published by GitHub), package name, version and signing key, and opens Android's installer. The user always confirms the install.
+
+An update only installs if it is **signed with the same key** as the installed app and its `+build` number is higher. Google Play does not allow apps that update themselves this way, so drop `REQUEST_INSTALL_PACKAGES` and the updater from a Play Store build.
 
 One-time setup:
 
@@ -126,9 +135,9 @@ One-time setup:
 Each release: bump `version:` in `pubspec.yaml` (the number after `+` must go up), commit, then tag and push — `.github/workflows/release.yml` builds the signed APK and publishes the release:
 
 ```bash
-git tag v1.1.0 && git push origin main v1.1.0
+git tag v1.2.0 && git push origin main v1.2.0
 ```
 
 ## Version
 
-`1.1.0+2` (see `pubspec.yaml`). The package is private (`publish_to: none`).
+`1.2.0+3` (see `pubspec.yaml`). The package is private (`publish_to: none`).

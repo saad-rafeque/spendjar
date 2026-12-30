@@ -17,6 +17,16 @@ class SettingsStore {
   Future<void> setBackupFolder(String? uri) =>
       uri == null ? _prefs.remove('backupFolder') : _prefs.setString('backupFolder', uri);
 
+  /// The backup file this install wrote last. Any other file in the folder
+  /// belongs to an earlier install or another phone and is never overwritten.
+  String? get lastBackupFile => _prefs.getString('lastBackupFile');
+  Future<void> setLastBackupFile(String? name) =>
+      name == null ? _prefs.remove('lastBackupFile') : _prefs.setString('lastBackupFile', name);
+
+  /// Newest release the user has already been shown on launch.
+  String? get seenUpdate => _prefs.getString('seenUpdate');
+  Future<void> setSeenUpdate(String version) => _prefs.setString('seenUpdate', version);
+
   Settings load() {
     const d = Settings();
     final days = _prefs.getStringList('reminderDays');
@@ -27,6 +37,7 @@ class SettingsStore {
               .where((m) => m.name == _prefs.getString('theme'))
               .firstOrNull ??
           d.themeMode,
+      colorTheme: ColorTheme.values.where((c) => c.name == _prefs.getString('colorTheme')).firstOrNull ?? d.colorTheme,
       reminderEnabled: _prefs.getBool('reminderEnabled') ?? d.reminderEnabled,
       reminderHour: _prefs.getInt('reminderHour') ?? d.reminderHour,
       reminderMinute: _prefs.getInt('reminderMinute') ?? d.reminderMinute,
@@ -39,6 +50,7 @@ class SettingsStore {
     await _prefs.setBool('onboarded', s.onboarded);
     await _prefs.setString('currency', s.currencyCode);
     await _prefs.setString('theme', s.themeMode.name);
+    await _prefs.setString('colorTheme', s.colorTheme.name);
     await _prefs.setBool('reminderEnabled', s.reminderEnabled);
     await _prefs.setInt('reminderHour', s.reminderHour);
     await _prefs.setInt('reminderMinute', s.reminderMinute);

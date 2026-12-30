@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../core/theme.dart';
+import '../domain/analytics.dart' show addDays;
 import '../services/native.dart';
 import '../services/updater.dart';
 import '../state/app_state.dart';
@@ -12,6 +15,7 @@ import 'expenses.dart';
 import 'history.dart';
 import 'home.dart';
 import 'settings.dart';
+import 'update_sheet.dart';
 
 class Shell extends StatefulWidget {
   const Shell({super.key});
@@ -20,8 +24,10 @@ class Shell extends StatefulWidget {
   State<Shell> createState() => _ShellState();
 }
 
-class _ShellState extends State<Shell> {
+class _ShellState extends State<Shell> with WidgetsBindingObserver {
   int _tab = 0;
+  Timer? _midnight;
+  late final AppState _app = AppScope.read(context);
   late final ValueNotifier<bool> _reminderTap;
 
   static const _tabs = [
@@ -35,14 +41,47 @@ class _ShellState extends State<Shell> {
   @override
   void initState() {
     super.initState();
-    _reminderTap = AppScope.read(context).reminders.openAddExpense;
+    WidgetsBinding.instance.addObserver(this);
+    _watchMidnight();
+    _reminderTap = _app.reminders.openAddExpense;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _reminderTap.addListener(_onReminderTap);
       _onReminderTap();
       Native.addExpense.addListener(_onWidgetTap);
       _onWidgetTap();
-      _checkUpdate();
+      Native.openUpdate.addListener(_onUpdateTap);
+      if (Native.openUpdate.value) {
+        _onUpdateTap();
+      } else {
+        _checkUpdate();
+      }
+      Native.scheduleUpdateCheck(releasesRepo).catchError((Object e) => debugPrint('update job not scheduled: $e'));
     });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused) _app.flush();
+    if (state == AppLifecycleState.resumed) {
+      _app.onResumed();
+      _watchMidnight();
+      if (_app.updater.due) _checkUpdate();
+    }
+  }
+
+  /// Rolls the UI over to the new day if the app is open at midnight.
+  void _watchMidnight() {
+    _midnight?.cancel();
+    final now = DateTime.now();
+    _midnight = Timer(addDays(now, 1).difference(now) + const Duration(seconds: 1), () {
+      _app.refreshDay();
+      _watchMidnight();
+    });
+  }
+
+  void _select(int tab) {
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() => _tab = tab);
   }
 
   void _onWidgetTap() {
@@ -53,15 +92,36 @@ class _ShellState extends State<Shell> {
     openExpenseForm(context, categoryId: known ? id : null);
   }
 
+  /// Shows each new release once by itself. After "Later" it stays available
+  /// in Settings. Never interrupts someone who is typing an expense.
   Future<void> _checkUpdate() async {
-    final u = await checkForUpdate();
-    if (u != null && mounted) showUpdateDialog(context, u);
+    if (await _app.updater.check() != UpdateCheck.available || !mounted) return;
+    final version = _app.updater.available!.version;
+    if (_app.seenUpdate == version || !(ModalRoute.of(context)?.isCurrent ?? false)) return;
+    await _app.setSeenUpdate(version);
+    Native.markUpdateSeen(version).catchError((_) {});
+    if (mounted) await showUpdateSheet(context);
+  }
+
+  /// The user tapped the "update available" notification.
+  Future<void> _onUpdateTap() async {
+    if (!Native.openUpdate.value || !mounted) return;
+    Native.openUpdate.value = false;
+    final result = await _app.updater.check();
+    if (!mounted) return;
+    if (_app.updater.available != null) return showUpdateSheet(context);
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(result == UpdateCheck.failed ? "Couldn't check for updates. Are you online?" : "You're on the latest version."),
+    ));
   }
 
   @override
   void dispose() {
     _reminderTap.removeListener(_onReminderTap);
     Native.addExpense.removeListener(_onWidgetTap);
+    Native.openUpdate.removeListener(_onUpdateTap);
+    WidgetsBinding.instance.removeObserver(this);
+    _midnight?.cancel();
     super.dispose();
   }
 
@@ -74,45 +134,42 @@ class _ShellState extends State<Shell> {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final bottomInset = MediaQuery.paddingOf(context).bottom;
-    return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: (p.dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark).copyWith(
-        statusBarColor: Colors.transparent,
-        systemNavigationBarColor: Colors.transparent,
-      ),
-      child: Atmosphere(
-        child: Scaffold(
-          backgroundColor: Colors.transparent,
-          extendBody: true,
-          body: Stack(children: [
-            IndexedStack(index: _tab, children: [
-              HomeScreen(onSeeAll: () => setState(() => _tab = 1)),
+    final typing = MediaQuery.viewInsetsOf(context).bottom > 0;
+    return PopScope(
+      canPop: _tab == 0,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _select(0);
+      },
+      child: AnnotatedRegion<SystemUiOverlayStyle>(
+        value: overlayStyle(p),
+        child: Atmosphere(
+          child: Scaffold(
+            backgroundColor: Colors.transparent,
+            extendBody: true,
+            body: IndexedStack(index: _tab, children: [
+              HomeScreen(onSeeAll: () => _select(1)),
               const ExpensesScreen(),
               const AnalyticsScreen(),
               const HistoryScreen(),
               const SettingsScreen(),
             ]),
-            if (_tab != 4)
-              Positioned(
-                right: gutter,
-                bottom: bottomInset + 92,
-                child: _AddButton(onTap: () => openExpenseForm(context)),
-              ),
-            Positioned(
-              left: 12,
-              right: 12,
-              bottom: bottomInset + 10,
-              child: Glass(
-                strong: true,
-                radius: 26,
-                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-                child: Row(children: [
-                  for (final (i, (icon, label)) in _tabs.indexed)
-                    Expanded(child: _NavItem(icon: icon, label: label, selected: i == _tab, onTap: () => setState(() => _tab = i))),
-                ]),
+            floatingActionButton: _tab == 4 || typing ? null : _AddButton(onTap: () => openExpenseForm(context)),
+            // A real bottom bar: the keyboard covers it and messages sit above it.
+            bottomNavigationBar: SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+                child: Glass(
+                  strong: true,
+                  radius: 26,
+                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+                  child: Row(children: [
+                    for (final (i, (icon, label)) in _tabs.indexed)
+                      Expanded(child: _NavItem(icon: icon, label: label, selected: i == _tab, onTap: () => _select(i))),
+                  ]),
+                ),
               ),
             ),
-          ]),
+          ),
         ),
       ),
     );
@@ -161,6 +218,8 @@ class _NavItem extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.fade,
               softWrap: false,
+              // Like Material's own navigation bar: the label can't grow with the bar's fixed height.
+              textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.15),
               style: context.text.labelSmall!.copyWith(
                 fontSize: 11,
                 color: color,
@@ -203,28 +262,3 @@ class _AddButton extends StatelessWidget {
     );
   }
 }
-
-Future<void> showUpdateDialog(BuildContext context, Update u) => showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text('LifeSync ${u.version} is available'),
-        content: SingleChildScrollView(
-          child: Text(
-            [
-              if (u.notes.isNotEmpty) u.notes,
-              'Download the update, then open it to install. Your expenses stay as they are.',
-            ].join('\n\n'),
-          ),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Later')),
-          FilledButton(
-            onPressed: () {
-              Navigator.pop(ctx);
-              Native.openUrl(u.url);
-            },
-            child: const Text('Download'),
-          ),
-        ],
-      ),
-    );

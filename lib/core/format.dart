@@ -28,11 +28,27 @@ class Formatter {
   /// Bare compact number without currency, e.g. "1.2K".
   String compactBare(num minor) => _compact.format(minor / 100);
 
-  /// Parses user input like "1,250.50" into minor units.
+  /// Largest amount accepted for one expense, in minor units (999,999,999,999.99).
+  /// Keeps lifetime totals far inside a 64-bit integer.
+  static const maxAmount = 99999999999999;
+
+  /// Parses user input into minor units: "1,250.50", "1.250,50", "1,25,000",
+  /// and "12,50" (many keyboards only offer a comma as the decimal key).
+  /// Null when it isn't a number, or rounds to zero.
   static int? parseAmount(String text) {
-    final v = double.tryParse(text.replaceAll(',', '').trim());
-    if (v == null || v <= 0) return null;
-    return (v * 100).round();
+    var s = text.trim();
+    final comma = s.lastIndexOf(','), dot = s.lastIndexOf('.');
+    // A comma is the decimal mark when it comes after the last dot, or when
+    // it is the only separator and isn't followed by a full group of three.
+    final decimalComma = comma >= 0 && (dot >= 0 ? comma > dot : s.indexOf(',') == comma && s.length - comma - 1 != 3);
+    if (s.endsWith(',') || s.endsWith('.')) s = s.substring(0, s.length - 1);
+    s = decimalComma ? s.replaceAll('.', '').replaceAll(',', '.') : s.replaceAll(',', '');
+    final v = double.tryParse(s);
+    if (v == null) return null;
+    // Doubles beyond this (even infinity) can't be rounded to an int; the caller reports the limit.
+    if (v * 100 > maxAmount) return maxAmount + 1;
+    final minor = (v * 100).round();
+    return minor <= 0 ? null : minor;
   }
 
   static String inputAmount(int minor) =>
@@ -46,7 +62,10 @@ class Formatter {
   String time(DateTime t) => DateFormat('h:mm a').format(t);
   String dayShort(DateTime d) => DateFormat('EEE d').format(d);
   String weekday(DateTime d) => DateFormat('EEEE').format(d);
-  String dayLong(DateTime d) => DateFormat('EEEE, d MMMM').format(d);
+
+  /// "Monday, 5 March", with the year when it isn't the current one.
+  String dayLong(DateTime d, {DateTime? now}) =>
+      DateFormat(d.year == (now ?? DateTime.now()).year ? 'EEEE, d MMMM' : 'EEEE, d MMMM y').format(d);
   String date(DateTime d) => DateFormat('d MMM y').format(d);
 
   /// "Today", "Yesterday", or "Mon, 29 September".
@@ -60,6 +79,7 @@ class Formatter {
   String period(Period p) {
     final last = addDays(p.end, -1);
     if (p == Period.month(p.start)) return month(p.start);
+    if (p.days == 1) return date(p.start);
     if (p.start.year == last.year) {
       return '${DateFormat('d MMM').format(p.start)} – ${DateFormat('d MMM y').format(last)}';
     }
