@@ -4,6 +4,7 @@ import '../core/format.dart';
 import '../core/theme.dart';
 import '../domain/analytics.dart';
 import '../state/app_state.dart';
+import 'budgets.dart';
 import 'charts.dart';
 import 'expense_form.dart';
 import 'history.dart';
@@ -94,6 +95,7 @@ class HomeScreen extends StatelessWidget {
           ),
         ),
       ),
+      const SliverToBoxAdapter(child: HomeBudgets()),
       if (insights.isNotEmpty) ...[
         const SliverToBoxAdapter(child: SectionLabel('This month')),
         SliverList.list(children: [

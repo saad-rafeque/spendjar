@@ -12,6 +12,7 @@ import '../services/data_transfer.dart';
 import '../services/native.dart';
 import '../services/updater.dart';
 import '../state/app_state.dart';
+import 'budgets.dart';
 import 'update_sheet.dart';
 import 'widgets.dart';
 
@@ -147,6 +148,12 @@ class SettingsScreen extends StatelessWidget {
           title: 'Manage categories',
           value: '${app.categories.length}',
           onTap: () => Navigator.of(context, rootNavigator: true).push(MaterialPageRoute(builder: (_) => const CategoriesScreen())),
+        ),
+        _Row(
+          icon: LucideIcons.gauge,
+          title: 'Monthly budgets',
+          value: app.budgets.isEmpty ? 'None' : '${app.budgets.length}',
+          onTap: () => openBudgets(context),
         ),
         const SectionLabel('Data'),
         _Row(icon: LucideIcons.download, title: 'Export expenses', value: 'CSV or JSON', onTap: () => showExportSheet(context)),
@@ -326,7 +333,7 @@ class _RestoreSheetState extends State<_RestoreSheet> {
     try {
       final data = await load();
       if (data == null) return;
-      final n = await app.import(data.categories, data.expenses, currency: data.currency);
+      final n = await app.import(data.categories, data.expenses, budgets: data.budgets, currency: data.currency);
       final kept = data.expenses.length - n;
       if (mounted) Navigator.pop(context);
       String count(int n) => '$n ${n == 1 ? 'expense' : 'expenses'}';
@@ -718,6 +725,7 @@ class _ExportSheetState extends State<_ExportSheet> {
                       await exportExpenses(
                         expenses: items.reversed.toList(),
                         categories: app.categories,
+                        budgets: app.budgets,
                         currency: app.settings.currency,
                         format: _format,
                         label: period == null ? 'all expenses' : fmt.period(period),

@@ -149,6 +149,25 @@ class Category {
       );
 }
 
+/// A monthly spending limit for one category.
+class Budget {
+  const Budget({required this.categoryId, required this.amount, required this.updatedAt});
+  final String categoryId;
+
+  /// Minor units, always positive.
+  final int amount;
+  final DateTime updatedAt;
+
+  Map<String, Object?> toMap() =>
+      {'category_id': categoryId, 'amount': amount, 'updated_at': updatedAt.millisecondsSinceEpoch};
+
+  factory Budget.fromMap(Map<String, Object?> m) => Budget(
+        categoryId: m['category_id'] as String,
+        amount: m['amount'] as int,
+        updatedAt: DateTime.fromMillisecondsSinceEpoch(m['updated_at'] as int),
+      );
+}
+
 /// Muted, low-chroma palette so categories read as a family, not a rainbow.
 const categoryPalette = <int>[
   0xFFD0B47C, // sand

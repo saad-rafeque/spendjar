@@ -9,6 +9,7 @@ import '../core/theme.dart';
 import '../data/models.dart';
 import '../domain/analytics.dart';
 import '../state/app_state.dart';
+import 'budgets.dart' show announceBudget;
 import 'widgets.dart';
 
 bool _formOpen = false;
@@ -98,6 +99,7 @@ class _ExpenseFormState extends State<ExpenseForm> {
       return;
     }
     setState(() => _saving = true);
+    final messenger = ScaffoldMessenger.of(context);
     final app = AppScope.read(context);
     final now = DateTime.now();
     final t = _time;
@@ -129,16 +131,18 @@ class _ExpenseFormState extends State<ExpenseForm> {
           createdAt: now,
           updatedAt: now,
         );
+    final BudgetStatus? alert;
     try {
-      await app.saveExpense(e);
+      alert = await app.saveExpense(e);
     } catch (_) {
       if (!mounted) return;
       setState(() => _saving = false);
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('The expense could not be saved. Please try again.')));
+      messenger.showSnackBar(const SnackBar(content: Text('The expense could not be saved. Please try again.')));
       return;
     }
     HapticFeedback.lightImpact();
     if (mounted) Navigator.pop(context);
+    if (alert != null) await announceBudget(app, messenger, alert);
   }
 
   Future<void> _pickDate() async {

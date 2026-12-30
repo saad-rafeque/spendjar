@@ -13,7 +13,7 @@ class Repository {
   static Future<Repository> open() async {
     final db = await openDatabase(
       p.join(await getDatabasesPath(), 'lifesync.db'),
-      version: 2,
+      version: _version,
       onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
       onCreate: (db, _) async {
         await db.execute('''
@@ -31,7 +31,6 @@ class Repository {
             title TEXT NOT NULL,
             category_id TEXT NOT NULL REFERENCES categories(id),
             occurred_at INTEGER NOT NULL,
-            occurred_local TEXT,
             has_time INTEGER NOT NULL DEFAULT 0,
             notes TEXT,
             payment_method TEXT,
@@ -45,21 +44,35 @@ class Repository {
           batch.insert('categories', c.toMap());
         }
         await batch.commit(noResult: true);
+        await _upgrade(db, 1);
       },
-      // Schema changes bump the version; existing rows are never dropped.
-      onUpgrade: (db, from, _) async {
-        if (from < 2) {
-          await db.execute('ALTER TABLE expenses ADD COLUMN occurred_local TEXT');
-          final batch = db.batch();
-          for (final row in await db.query('expenses', columns: ['id', 'occurred_at'])) {
-            final at = DateTime.fromMillisecondsSinceEpoch(row['occurred_at'] as int);
-            batch.update('expenses', {'occurred_local': at.toIso8601String()}, where: 'id = ?', whereArgs: [row['id']]);
-          }
-          await batch.commit(noResult: true);
-        }
-      },
+      onUpgrade: (db, from, _) => _upgrade(db, from),
     );
     return Repository(db);
+  }
+
+  static const _version = 3;
+
+  /// Schema changes since version 1. New databases run them too, so there is
+  /// one path to the current schema. Existing rows are never dropped.
+  static Future<void> _upgrade(Database db, int from) async {
+    if (from < 2) {
+      await db.execute('ALTER TABLE expenses ADD COLUMN occurred_local TEXT');
+      final batch = db.batch();
+      for (final row in await db.query('expenses', columns: ['id', 'occurred_at'])) {
+        final at = DateTime.fromMillisecondsSinceEpoch(row['occurred_at'] as int);
+        batch.update('expenses', {'occurred_local': at.toIso8601String()}, where: 'id = ?', whereArgs: [row['id']]);
+      }
+      await batch.commit(noResult: true);
+    }
+    if (from < 3) {
+      await db.execute('''
+        CREATE TABLE budgets(
+          category_id TEXT PRIMARY KEY REFERENCES categories(id) ON DELETE CASCADE,
+          amount INTEGER NOT NULL CHECK (amount > 0),
+          updated_at INTEGER NOT NULL
+        )''');
+    }
   }
 
   /// Newest first.
@@ -75,8 +88,22 @@ class Repository {
   Future<void> deleteExpense(String id) =>
       _db.delete('expenses', where: 'id = ?', whereArgs: [id]);
 
-  Future<void> saveCategory(Category c) =>
-      _db.insert('categories', c.toMap(), conflictAlgorithm: ConflictAlgorithm.replace);
+  Future<void> saveCategory(Category c) => _db.transaction((tx) => _putCategory(tx, c));
+
+  /// Update or insert. Not "INSERT OR REPLACE": that deletes the old row first,
+  /// which would take the category's budget with it.
+  static Future<void> _putCategory(DatabaseExecutor tx, Category c) async {
+    final n = await tx.update('categories', c.toMap(), where: 'id = ?', whereArgs: [c.id]);
+    if (n == 0) await tx.insert('categories', c.toMap());
+  }
+
+  Future<List<Budget>> budgets() async => (await _db.query('budgets')).map(Budget.fromMap).toList();
+
+  Future<void> saveBudget(Budget b) =>
+      _db.insert('budgets', b.toMap(), conflictAlgorithm: ConflictAlgorithm.replace);
+
+  Future<void> deleteBudget(String categoryId) =>
+      _db.delete('budgets', where: 'category_id = ?', whereArgs: [categoryId]);
 
   /// Moves the category's expenses to "Other" before deleting, so no record is lost.
   Future<void> deleteCategory(String id) => _db.transaction((tx) async {
@@ -87,10 +114,13 @@ class Repository {
 
   /// Inserts or replaces by id, so re-importing the same backup is harmless.
   /// The caller decides which rows win.
-  Future<void> import(List<Category> cats, List<Expense> items) => _db.transaction((tx) async {
-        final b = tx.batch();
+  Future<void> import(List<Category> cats, List<Expense> items, {List<Budget> budgets = const []}) => _db.transaction((tx) async {
         for (final c in cats) {
-          b.insert('categories', c.toMap(), conflictAlgorithm: ConflictAlgorithm.replace);
+          await _putCategory(tx, c);
+        }
+        final b = tx.batch();
+        for (final x in budgets) {
+          b.insert('budgets', x.toMap(), conflictAlgorithm: ConflictAlgorithm.replace);
         }
         for (final e in items) {
           b.insert('expenses', e.toMap(), conflictAlgorithm: ConflictAlgorithm.replace);

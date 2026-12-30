@@ -21,13 +21,14 @@ Future<void> exportExpenses({
   required Currency currency,
   required ExportFormat format,
   required String label,
+  Iterable<Budget> budgets = const [],
 }) async {
   final name = 'lifesync-${label.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '-')}';
   final dir = await getTemporaryDirectory();
   final file = File(p.join(dir.path, '$name.${format.name}'));
   await file.writeAsString(switch (format) {
     ExportFormat.csv => expensesCsv(expenses, categories, currency),
-    ExportFormat.json => backupJson(expenses, categories, currency),
+    ExportFormat.json => backupJson(expenses, categories, currency, budgets: budgets),
   });
   await SharePlus.instance.share(ShareParams(files: [XFile(file.path)], subject: 'LifeSync – $label'));
 }
@@ -60,20 +61,27 @@ String expensesCsv(List<Expense> list, List<Category> cats, Currency c) {
   return '\uFEFF${rows.map((r) => r.map(cell).join(',')).join('\r\n')}';
 }
 
-String backupJson(List<Expense> expenses, List<Category> categories, Currency currency) => const JsonEncoder.withIndent('  ').convert({
+String backupJson(
+  List<Expense> expenses,
+  List<Category> categories,
+  Currency currency, {
+  Iterable<Budget> budgets = const [],
+}) => const JsonEncoder.withIndent('  ').convert({
   'app': 'LifeSync',
   'version': 1,
   'exportedAt': DateTime.now().toIso8601String(),
   'currency': currency.code,
   'categories': [for (final c in categories) c.toMap()],
   'expenses': [for (final e in expenses) e.toMap()],
+  'budgets': [for (final b in budgets) b.toMap()],
 });
 
 /// A parsed backup file.
 class Backup {
-  const Backup(this.categories, this.expenses, {this.currency, this.skipped = 0});
+  const Backup(this.categories, this.expenses, {this.budgets = const [], this.currency, this.skipped = 0});
   final List<Category> categories;
   final List<Expense> expenses;
+  final List<Budget> budgets;
 
   /// Null when the file names no currency this app knows.
   final Currency? currency;
@@ -115,7 +123,11 @@ Backup parseBackup(String text) {
     final e = Expense.fromMap(m);
     return e.amount > 0 && e.amount <= Formatter.maxAmount ? e : null;
   });
-  return Backup(cats, items, currency: currencies.where((c) => c.code == currency).firstOrNull, skipped: skipped);
+  final budgets = parse(data['budgets'], (m) {
+    final b = Budget.fromMap(m);
+    return b.amount > 0 && b.amount <= Formatter.maxAmount ? b : null;
+  });
+  return Backup(cats, items, budgets: budgets, currency: currencies.where((c) => c.code == currency).firstOrNull, skipped: skipped);
 }
 
 /// Lets the user pick a LifeSync JSON backup anywhere the system picker

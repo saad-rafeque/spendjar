@@ -285,6 +285,46 @@ List<String> monthInsights(
 }
 
 // ---------------------------------------------------------------------------
+// Budgets
+// ---------------------------------------------------------------------------
+
+/// From this share of the limit on, a budget counts as nearly used up.
+const budgetWarnAt = 0.8;
+
+enum BudgetLevel { ok, near, over }
+
+class BudgetStatus {
+  const BudgetStatus(this.categoryId, this.limit, this.spent);
+  final String categoryId;
+  final int limit;
+  final int spent;
+
+  double get share => spent / limit;
+
+  /// Negative when overspent.
+  int get left => limit - spent;
+  BudgetLevel get level => spent > limit
+      ? BudgetLevel.over
+      : share >= budgetWarnAt
+      ? BudgetLevel.near
+      : BudgetLevel.ok;
+}
+
+/// This month's state of every budget, the most used up first.
+List<BudgetStatus> budgetStatuses(List<Expense> all, Iterable<Budget> budgets, DateTime now) {
+  final spent = {for (final c in categoryTotals(inPeriod(all, Period.month(now)))) c.categoryId: c.total};
+  return [for (final b in budgets) BudgetStatus(b.categoryId, b.amount, spent[b.categoryId] ?? 0)]
+    ..sort((a, b) => b.share.compareTo(a.share));
+}
+
+/// The budget that [after] pushed over the warning mark or the limit since
+/// [before], or null. Each mark is reported once, when it is crossed.
+BudgetStatus? crossedBudget(List<BudgetStatus> before, List<BudgetStatus> after) {
+  final old = {for (final b in before) b.categoryId: b.level};
+  return after.where((b) => b.level.index > (old[b.categoryId] ?? BudgetLevel.ok).index).firstOrNull;
+}
+
+// ---------------------------------------------------------------------------
 // Expense list filtering
 // ---------------------------------------------------------------------------
 

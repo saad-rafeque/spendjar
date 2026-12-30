@@ -87,6 +87,40 @@ void main() {
     expect(app.settings.currencyCode, 'PKR'); // there was data already
   });
 
+  test('budgets alert once at 80% and once when exceeded, for this month only', () async {
+    final app = await AppState.load();
+    final now = DateTime.now();
+    await app.setBudget('food', 1000);
+    expect(await app.saveExpense(expense('a', amount: 700, at: now)), isNull);
+    expect((await app.saveExpense(expense('b', amount: 100, at: now)))!.level, BudgetLevel.near);
+    expect(await app.saveExpense(expense('c', amount: 100, at: now)), isNull);
+    expect(await app.saveExpense(expense('d', amount: 100, at: now)), isNull); // exactly at the limit
+    expect((await app.saveExpense(expense('e', amount: 1, at: now)))!.level, BudgetLevel.over);
+    expect(await app.saveExpense(expense('f', amount: 5000, at: addMonths(now, -1))), isNull);
+    expect(await app.saveExpense(expense('g', amount: 5000, at: now, cat: 'bills')), isNull);
+  });
+
+  test('a budget survives editing its category, and goes with a deleted one', () async {
+    final app = await AppState.load();
+    await app.setBudget('food', 1000);
+    await app.saveCategory(app.category('food').copyWith(name: 'Eating out'));
+    expect((await AppState.load()).budgets.single.amount, 1000);
+    await app.deleteCategory('food');
+    expect(app.budgets, isEmpty);
+  });
+
+  test('budgets are restored from a backup unless the one here is newer', () async {
+    final app = await AppState.load();
+    await app.setBudget('food', 1000);
+    final old = DateTime(2020);
+    await app.import([], [], budgets: [
+      Budget(categoryId: 'food', amount: 5, updatedAt: old),
+      Budget(categoryId: 'bills', amount: 7, updatedAt: old),
+      Budget(categoryId: 'gone', amount: 9, updatedAt: old),
+    ]);
+    expect({for (final b in app.budgets) b.categoryId: b.amount}, {'food': 1000, 'bills': 7});
+  });
+
   test('widget data rolls over to the next day, week and month by itself', () async {
     final app = await AppState.load();
     await app.saveExpense(expense('x', amount: 100000, at: DateTime(2026, 12, 30, 9)));

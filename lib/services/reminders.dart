@@ -77,6 +77,34 @@ class Reminders {
     }
   }
 
+  /// Shows a budget alert now. False when notifications are not allowed, so the
+  /// caller can tell the user another way.
+  Future<bool> showBudgetAlert(String title, String body) async {
+    try {
+      final android = _plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+      if (android == null || !(await android.areNotificationsEnabled() ?? false)) return false;
+      await _plugin.show(
+        id: 100,
+        title: title,
+        body: body,
+        notificationDetails: const NotificationDetails(
+          android: AndroidNotificationDetails(
+            'budget_alerts',
+            'Budget alerts',
+            channelDescription: 'When a category gets close to, or over, its monthly budget',
+            importance: Importance.high,
+            priority: Priority.high,
+            color: Color(0xFFC5E063),
+          ),
+        ),
+      );
+      return true;
+    } catch (e) {
+      debugPrint('budget alert failed: $e');
+      return false;
+    }
+  }
+
   Settings? _wanted;
   Future<void>? _running;
 

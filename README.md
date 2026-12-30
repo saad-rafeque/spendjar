@@ -9,6 +9,7 @@ A personal expense journal and analytics app built with Flutter. Log what you sp
 - **Analytics** – totals for a chosen range, daily trend, category breakdown, weekday pattern, monthly totals, period-over-period comparison and per-category trends.
 - **History** – month-by-month calendar view of past spending.
 - **Categories** – nine defaults (Food, Transport, Shopping, Bills, Entertainment, Health, Education, Travel, Other); add, edit or delete your own with a custom icon and colour.
+- **Budgets** – a monthly limit per category, with progress on Home and an alert at 80% and when you go over.
 - **Daily reminders** – OS-scheduled local notifications (fire while the app is closed) on the weekdays and time you choose, with a selectable message. Tapping one opens *Add expense*. Permission is requested only when you turn reminders on.
 - **Export / import** – export to CSV (for spreadsheets) or JSON (full backup); restore from a JSON backup.
 - **In-app updates (Android)** – checks this repo's releases on launch and once a day in the background, notifies about a new version, then downloads, verifies and installs it from inside the app.

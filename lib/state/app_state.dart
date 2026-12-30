@@ -19,7 +19,7 @@ import '../services/updater.dart';
 // ponytail: whole history lives in memory; fine for years of personal
 // expenses. Move to per-period SQL queries if lists reach ~100k rows.
 class AppState extends ChangeNotifier {
-  AppState(this._repo, this._store, this.reminders, this.settings, this.categories, this.expenses) {
+  AppState(this._repo, this._store, this.reminders, this.settings, this.categories, this.expenses, this.budgets) {
     fmt.currency = settings.currency;
     addListener(() {
       _dirty = true;
@@ -42,7 +42,7 @@ class AppState extends ChangeNotifier {
     final settings = store.load();
     // Alarms don't survive a force stop, and must follow the phone's time zone.
     if (settings.onboarded) unawaited(reminders.schedule(settings));
-    return AppState(repo, store, reminders, settings, await repo.categories(), await repo.expenses());
+    return AppState(repo, store, reminders, settings, await repo.categories(), await repo.expenses(), await repo.budgets());
   }
 
   final Repository _repo;
@@ -55,6 +55,9 @@ class AppState extends ChangeNotifier {
   /// Newest first.
   List<Expense> expenses;
 
+  /// At most one per category.
+  List<Budget> budgets;
+
   static const _uuid = Uuid();
   static String newId() => _uuid.v4();
 
@@ -66,10 +69,26 @@ class AppState extends ChangeNotifier {
 
   /// Moves the expense to "Other" if its category has been deleted meanwhile
   /// (for example when undoing a delete).
-  Future<void> saveExpense(Expense e) async {
+  ///
+  /// Returns the budget this expense pushed close to or over its limit, if any.
+  Future<BudgetStatus?> saveExpense(Expense e) async {
     if (!categories.any((c) => c.id == e.categoryId)) e = e.copyWith(categoryId: Category.otherId);
     await _repo.saveExpense(e);
+    final now = DateTime.now();
+    final before = budgetStatuses(expenses, budgets, now);
     expenses = [...expenses.where((x) => x.id != e.id), e]..sort(newestFirst);
+    notifyListeners();
+    return crossedBudget(before, budgetStatuses(expenses, budgets, now));
+  }
+
+  /// Sets the monthly limit for a category; null removes it.
+  Future<void> setBudget(String categoryId, int? amount) async {
+    if (amount == null) {
+      await _repo.deleteBudget(categoryId);
+    } else {
+      await _repo.saveBudget(Budget(categoryId: categoryId, amount: amount, updatedAt: DateTime.now()));
+    }
+    budgets = await _repo.budgets();
     notifyListeners();
   }
 
@@ -89,6 +108,7 @@ class AppState extends ChangeNotifier {
     if (id == Category.otherId) return;
     await _repo.deleteCategory(id);
     categories = await _repo.categories();
+    budgets = await _repo.budgets();
     expenses = await _repo.expenses();
     notifyListeners();
   }
@@ -99,8 +119,14 @@ class AppState extends ChangeNotifier {
   ///  * a built-in category takes the backup's name, icon and colour only if it
   ///    was never customised here;
   ///  * a category with the same name as one here is merged into it;
+  ///  * a budget is taken over unless the one here is newer;
   ///  * [currency] applies only when there are no expenses here yet.
-  Future<int> import(List<Category> cats, List<Expense> items, {Currency? currency}) async {
+  Future<int> import(
+    List<Category> cats,
+    List<Expense> items, {
+    List<Budget> budgets = const [],
+    Currency? currency,
+  }) async {
     final local = {for (final c in categories) c.id: c};
     final byName = {for (final c in categories) c.name.toLowerCase(): c.id};
     final target = {for (final id in local.keys) id: id};
@@ -129,8 +155,16 @@ class AppState extends ChangeNotifier {
           e.copyWith(categoryId: target[e.categoryId] ?? Category.otherId),
     ];
     final firstData = expenses.isEmpty;
-    await _repo.import(save, merged);
+    final limits = {for (final b in this.budgets) b.categoryId: b};
+    final mergedBudgets = <Budget>[];
+    for (final b in budgets) {
+      final id = target[b.categoryId];
+      if (id == null || (limits[id]?.updatedAt.isAfter(b.updatedAt) ?? false)) continue;
+      mergedBudgets.add(Budget(categoryId: id, amount: b.amount, updatedAt: b.updatedAt));
+    }
+    await _repo.import(save, merged, budgets: mergedBudgets);
     categories = await _repo.categories();
+    this.budgets = await _repo.budgets();
     expenses = await _repo.expenses();
     if (firstData && currency != null && currency.code != settings.currencyCode) {
       await updateSettings(settings.copyWith(currencyCode: currency.code));
@@ -223,7 +257,7 @@ class AppState extends ChangeNotifier {
       final last = _store.lastBackupFile;
       final name = await writeAutoBackup(
         folder,
-        backupJson(expenses.reversed.toList(), categories, settings.currency),
+        backupJson(expenses.reversed.toList(), categories, settings.currency, budgets: budgets),
         lastFile: last,
       );
       if (name != last) await _store.setLastBackupFile(name);
