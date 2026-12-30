@@ -43,7 +43,7 @@ class HomeScreen extends StatelessWidget {
           child: Padding(
             padding: const EdgeInsets.fromLTRB(gutter, 14, gutter, 18),
             child: Row(children: [
-              Image.asset('assets/logo.png', width: 26, height: 26, semanticLabel: 'LifeSync'),
+              Image.asset('assets/logo.png', width: 26, height: 26, color: p.dark ? null : p.accentText, semanticLabel: 'LifeSync'),
               const SizedBox(width: 10),
               Text('LifeSync', style: context.text.titleMedium),
               const SizedBox(width: 12),

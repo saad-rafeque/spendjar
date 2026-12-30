@@ -105,6 +105,7 @@ class AppState extends ChangeNotifier {
     }
     budgets = await _repo.budgets();
     notifyListeners();
+    await reminders.clearBudgetAlert(categoryId);
   }
 
   Future<void> deleteExpense(String id) async {
@@ -126,17 +127,20 @@ class AppState extends ChangeNotifier {
     budgets = await _repo.budgets();
     expenses = await _repo.expenses();
     notifyListeners();
+    await reminders.clearBudgetAlert(id);
   }
 
-  /// Merges a backup into the current data and returns the number of expenses
-  /// added or updated. Nothing newer on this phone is overwritten:
+  /// Merges a backup into the current data and returns what changed: expenses
+  /// and udhaar entries added or updated, expenses kept because the one here is
+  /// newer, and whether any category or budget changed.
+  /// Nothing newer on this phone is overwritten:
   ///  * an expense that exists here with a later edit is kept;
   ///  * a built-in category takes the backup's name, icon and colour only if it
   ///    was never customised here;
   ///  * a category with the same name as one here is merged into it;
   ///  * a budget or udhaar entry is taken over unless the one here is newer;
   ///  * [currency] applies only when there are no expenses here yet.
-  Future<int> import(
+  Future<({int expenses, int debts, int newer, bool other})> import(
     List<Category> cats,
     List<Expense> items, {
     List<Budget> budgets = const [],
@@ -167,21 +171,22 @@ class AppState extends ChangeNotifier {
     final existing = {for (final e in expenses) e.id: e};
     final merged = [
       for (final e in items)
-        if (existing[e.id] == null || !existing[e.id]!.updatedAt.isAfter(e.updatedAt))
+        if (existing[e.id] == null || e.updatedAt.isAfter(existing[e.id]!.updatedAt))
           e.copyWith(categoryId: target[e.categoryId] ?? Category.otherId),
     ];
+    final newer = items.where((e) => existing[e.id]?.updatedAt.isAfter(e.updatedAt) ?? false).length;
     final firstData = expenses.isEmpty && this.debts.isEmpty;
     final limits = {for (final b in this.budgets) b.categoryId: b};
     final mergedBudgets = <Budget>[];
     for (final b in budgets) {
       final id = target[b.categoryId];
-      if (id == null || (limits[id]?.updatedAt.isAfter(b.updatedAt) ?? false)) continue;
+      if (id == null || (limits[id] != null && !b.updatedAt.isAfter(limits[id]!.updatedAt))) continue;
       mergedBudgets.add(Budget(categoryId: id, amount: b.amount, updatedAt: b.updatedAt));
     }
     final known = {for (final d in this.debts) d.id: d};
     final mergedDebts = [
       for (final d in debts)
-        if (!(known[d.id]?.updatedAt.isAfter(d.updatedAt) ?? false)) d,
+        if (known[d.id] == null || d.updatedAt.isAfter(known[d.id]!.updatedAt)) d,
     ];
     await _repo.import(save, merged, budgets: mergedBudgets, debts: mergedDebts);
     categories = await _repo.categories();
@@ -193,7 +198,7 @@ class AppState extends ChangeNotifier {
     } else {
       notifyListeners();
     }
-    return merged.length;
+    return (expenses: merged.length, debts: mergedDebts.length, newer: newer, other: save.isNotEmpty || mergedBudgets.isNotEmpty);
   }
 
   Future<void> updateSettings(Settings s) async {

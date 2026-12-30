@@ -65,7 +65,7 @@ class _ExpenseDetail extends StatelessWidget {
         Row(children: [
           CategoryBadge(cat, size: 44),
           const SizedBox(width: 14),
-          Expanded(child: Text(expense.title, style: context.text.titleLarge, maxLines: 2, overflow: TextOverflow.ellipsis)),
+          Expanded(child: Text(expense.title, style: context.text.titleLarge)),
         ]),
         const SizedBox(height: 20),
         Text(fmt.money(expense.amount), style: context.text.displaySmall),

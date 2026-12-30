@@ -19,7 +19,7 @@ Future<void> announceBudget(AppState app, ScaffoldMessengerState messenger, Budg
   final (title, body) = s.level == BudgetLevel.over
       ? ('$name budget exceeded', '${fmt.money(-s.left)} over your ${fmt.money(s.limit)} limit this month.')
       : ('$name budget almost used', '${(s.share * 100).floor()}% spent. ${fmt.money(s.left)} left this month.');
-  if (await app.reminders.showBudgetAlert(title, body)) return;
+  if (await app.reminders.showBudgetAlert(s.categoryId, title, body)) return;
   messenger.showSnackBar(SnackBar(content: Text('$title. $body')));
 }
 

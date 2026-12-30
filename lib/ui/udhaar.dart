@@ -386,6 +386,8 @@ class _DebtEditorState extends State<_DebtEditor> {
   }
 
   Future<void> _pickDate() async {
+    // Or the keyboard comes back over the form when the picker closes.
+    FocusManager.instance.primaryFocus?.unfocus();
     final now = DateTime.now(), first = DateTime(2000);
     final d = await showDatePicker(
       context: context,

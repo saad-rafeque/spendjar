@@ -146,13 +146,14 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
           child: Scaffold(
             backgroundColor: Colors.transparent,
             extendBody: true,
-            body: IndexedStack(index: _tab, children: [
+            // Keeps scrolled content out from behind the clock and status icons.
+            body: SafeArea(bottom: false, child: IndexedStack(index: _tab, children: [
               HomeScreen(onSeeAll: () => _select(1)),
               const ExpensesScreen(),
               const AnalyticsScreen(),
               const HistoryScreen(),
               const SettingsScreen(),
-            ]),
+            ])),
             floatingActionButton: _tab == 4 || typing ? null : _AddButton(onTap: () => openExpenseForm(context)),
             // A real bottom bar: the keyboard covers it and messages sit above it.
             bottomNavigationBar: SafeArea(

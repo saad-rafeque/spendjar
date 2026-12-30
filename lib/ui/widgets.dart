@@ -102,7 +102,8 @@ class ExpenseRow extends StatelessWidget {
     final parts = [
       cat.name,
       if (showDay) fmt.relativeDay(expense.occurredAt),
-      if (expense.hasTime) fmt.time(expense.occurredAt),
+      // Never "10:45" on one line and "AM" on the next.
+      if (expense.hasTime) fmt.time(expense.occurredAt).replaceAll(' ', '\u00A0'),
     ];
     return Semantics(
       button: true,
@@ -134,7 +135,7 @@ class ExpenseRow extends StatelessWidget {
                     ]),
                     const SizedBox(height: 2),
                     Text(parts.join(' · '),
-                        style: context.text.bodySmall, maxLines: 1, overflow: TextOverflow.ellipsis),
+                        style: context.text.bodySmall, maxLines: 2, overflow: TextOverflow.ellipsis),
                   ],
                 ),
               ),
@@ -295,7 +296,7 @@ class EmptyState extends StatelessWidget {
 }
 
 /// Horizontally scrolling single-choice pills.
-class Pills<T> extends StatelessWidget {
+class Pills<T> extends StatefulWidget {
   const Pills({super.key, required this.values, required this.selected, required this.label, required this.onSelected, this.padding});
   final List<T> values;
   final T selected;
@@ -304,14 +305,55 @@ class Pills<T> extends StatelessWidget {
   final EdgeInsetsGeometry? padding;
 
   @override
+  State<Pills<T>> createState() => _PillsState<T>();
+}
+
+class _PillsState<T> extends State<Pills<T>> {
+  final _scroll = ScrollController();
+  final _selected = GlobalKey();
+  late String _label;
+
+  @override
+  void initState() {
+    super.initState();
+    _label = widget.label(widget.selected);
+  }
+
+  /// A pill can grow when picked (chosen dates); keep all of it on screen.
+  @override
+  void didUpdateWidget(Pills<T> old) {
+    super.didUpdateWidget(old);
+    final label = widget.label(widget.selected);
+    if (label == _label) return;
+    _label = label;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final pill = _selected.currentContext?.findRenderObject();
+      if (pill == null || !_scroll.hasClients) return;
+      _scroll.position.ensureVisible(pill, alignment: 0.5, duration: const Duration(milliseconds: 200), curve: Curves.easeOut);
+    });
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) => SingleChildScrollView(
+        controller: _scroll,
         scrollDirection: Axis.horizontal,
-        padding: padding ?? const EdgeInsets.symmetric(horizontal: gutter),
+        padding: widget.padding ?? const EdgeInsets.symmetric(horizontal: gutter),
         child: Row(children: [
-          for (final v in values)
+          for (final v in widget.values)
             Padding(
               padding: const EdgeInsets.only(right: 8),
-              child: Pill(label: label(v), selected: v == selected, onTap: () => onSelected(v)),
+              child: Pill(
+                key: v == widget.selected ? _selected : null,
+                label: widget.label(v),
+                selected: v == widget.selected,
+                onTap: () => widget.onSelected(v),
+              ),
             ),
         ]),
       );
@@ -425,7 +467,10 @@ class Segmented<T> extends StatelessWidget {
 }
 
 /// Bottom sheet on strong glass with a drag handle.
-Future<T?> showGlassSheet<T>(BuildContext context, WidgetBuilder builder) => showModalBottomSheet<T>(
+Future<T?> showGlassSheet<T>(BuildContext context, WidgetBuilder builder) {
+  // Or the keyboard comes back when the sheet closes.
+  FocusManager.instance.primaryFocus?.unfocus();
+  return showModalBottomSheet<T>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
@@ -451,6 +496,7 @@ Future<T?> showGlassSheet<T>(BuildContext context, WidgetBuilder builder) => sho
         ),
       ),
     );
+}
 
 /// Up/down change label with an arrow, so meaning never relies on colour alone.
 class Delta extends StatelessWidget {

@@ -146,6 +146,8 @@ class _ExpenseFormState extends State<ExpenseForm> {
   }
 
   Future<void> _pickDate() async {
+    // Or the keyboard comes back over the form when the picker closes.
+    FocusManager.instance.primaryFocus?.unfocus();
     // Restored expenses can lie outside the usual range; the picker must still open.
     final now = DateTime.now(), first = DateTime(2000);
     final d = await showDatePicker(
@@ -158,6 +160,7 @@ class _ExpenseFormState extends State<ExpenseForm> {
   }
 
   Future<void> _pickTime() async {
+    FocusManager.instance.primaryFocus?.unfocus();
     final t = await showTimePicker(context: context, initialTime: _time ?? TimeOfDay.now());
     if (t != null) setState(() => _time = t);
   }

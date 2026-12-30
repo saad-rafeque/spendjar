@@ -340,15 +340,22 @@ class _RestoreSheetState extends State<_RestoreSheet> {
     try {
       final data = await load();
       if (data == null) return;
-      final n = await app.import(data.categories, data.expenses, budgets: data.budgets, debts: data.debts, currency: data.currency);
-      final kept = data.expenses.length - n;
+      final done = await app.import(data.categories, data.expenses, budgets: data.budgets, debts: data.debts, currency: data.currency);
       if (mounted) Navigator.pop(context);
       String count(int n) => '$n ${n == 1 ? 'expense' : 'expenses'}';
       messenger.showSnackBar(
         SnackBar(
           content: Text([
-            'Restored ${count(n)}${data.debts.isEmpty ? '' : ' and ${data.debts.length} udhaar ${data.debts.length == 1 ? 'entry' : 'entries'}'}.',
-            if (kept > 0) 'Kept your newer version of ${count(kept)}.',
+            if (done.expenses > 0 || done.debts > 0)
+              'Restored ${[
+                if (done.expenses > 0) count(done.expenses),
+                if (done.debts > 0) '${done.debts} udhaar ${done.debts == 1 ? 'entry' : 'entries'}',
+              ].join(' and ')}.'
+            else if (done.other)
+              'Restored your categories and budgets.'
+            else
+              'Nothing new to restore.',
+            if (done.newer > 0) 'Kept your newer version of ${count(done.newer)}.',
             if (data.skipped > 0) 'Skipped ${data.skipped} damaged ${data.skipped == 1 ? 'entry' : 'entries'}.',
             if (data.currency != null && data.currency!.code != app.settings.currencyCode)
               'The backup is in ${data.currency!.code}; amounts are not converted.',
@@ -466,7 +473,7 @@ class _Row extends StatelessWidget {
                         ? context.text.bodySmall!.copyWith(color: p.accentText, fontWeight: FontWeight.w600)
                         : context.text.bodySmall,
                     textAlign: TextAlign.right,
-                    maxLines: 1,
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
@@ -675,6 +682,35 @@ class _ExportSheetState extends State<_ExportSheet> {
     }
   }
 
+  Future<void> _export(List<Expense> items, Period? period, {required bool share}) async {
+    final app = AppScope.read(context);
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final done = await exportExpenses(
+        expenses: items.reversed.toList(),
+        categories: app.categories,
+        budgets: app.budgets,
+        debts: app.debts,
+        currency: app.settings.currency,
+        format: _format,
+        label: period == null ? 'all expenses' : fmt.period(period),
+        share: share,
+      );
+      if (done && !share) {
+        if (mounted) Navigator.pop(context);
+        messenger.showSnackBar(const SnackBar(content: Text('Export saved.')));
+      }
+    } catch (_) {
+      _error = 'The export could not be created. Check that the phone has free space and try again.';
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final app = AppScope.of(context);
@@ -721,32 +757,19 @@ class _ExportSheetState extends State<_ExportSheet> {
             style: context.text.labelMedium,
           ),
           const SizedBox(height: 22),
-          FilledButton(
-            onPressed: empty || _busy
-                ? null
-                : () async {
-                    setState(() {
-                      _busy = true;
-                      _error = null;
-                    });
-                    try {
-                      await exportExpenses(
-                        expenses: items.reversed.toList(),
-                        categories: app.categories,
-                        budgets: app.budgets,
-                        debts: app.debts,
-                        currency: app.settings.currency,
-                        format: _format,
-                        label: period == null ? 'all expenses' : fmt.period(period),
-                      );
-                    } catch (_) {
-                      _error = 'The export could not be created. Check that the phone has free space and try again.';
-                    } finally {
-                      if (mounted) setState(() => _busy = false);
-                    }
-                  },
-            child: Text(empty ? 'Nothing to export' : 'Export'),
+          FilledButton.icon(
+            onPressed: empty || _busy ? null : () => _export(items, period, share: false),
+            icon: empty ? null : const Icon(LucideIcons.download, size: 18),
+            label: Text(empty ? 'Nothing to export' : 'Save to phone'),
           ),
+          if (!empty) ...[
+            const SizedBox(height: 10),
+            OutlinedButton.icon(
+              onPressed: _busy ? null : () => _export(items, period, share: true),
+              icon: const Icon(LucideIcons.share2, size: 18),
+              label: const Text('Share'),
+            ),
+          ],
           if (_error != null) ...[
             const SizedBox(height: 12),
             Text(_error!, style: context.text.bodyMedium!.copyWith(color: context.palette.danger)),

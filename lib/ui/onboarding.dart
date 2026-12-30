@@ -37,6 +37,14 @@ class _OnboardingState extends State<Onboarding> {
     );
   }
 
+  Future<void> _restore() async {
+    await showRestoreSheet(context);
+    if (!mounted) return;
+    final app = AppScope.read(context);
+    // Restored amounts keep the currency they were recorded in.
+    if (app.expenses.isNotEmpty || app.debts.isNotEmpty) setState(() => _currency = null);
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
@@ -48,7 +56,7 @@ class _OnboardingState extends State<Onboarding> {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(gutter + 4, 40, gutter + 4, 24),
             children: [
-              Image.asset('assets/logo.png', width: 52, height: 52, alignment: Alignment.centerLeft, semanticLabel: 'LifeSync logo'),
+              Image.asset('assets/logo.png', width: 52, height: 52, alignment: Alignment.centerLeft, color: context.palette.dark ? null : context.palette.accentText, semanticLabel: 'LifeSync logo'),
               const SizedBox(height: 28),
               Text('A calm record of\nwhere your money goes.', style: context.text.headlineMedium),
               const SizedBox(height: 12),
@@ -94,7 +102,7 @@ class _OnboardingState extends State<Onboarding> {
               const SizedBox(height: 20),
               Align(
                 alignment: Alignment.centerLeft,
-                child: TextButton(onPressed: () => showRestoreSheet(context), child: const Text('Have a backup? Restore it')),
+                child: TextButton(onPressed: _restore, child: const Text('Have a backup? Restore it')),
               ),
             ],
           ),

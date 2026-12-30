@@ -68,7 +68,7 @@ void main() {
     await app.saveCategory(const Category(id: 'mine', name: 'Gym', icon: 'fitness', color: 1, position: 9));
     await app.saveCategory(app.category('bills').copyWith(name: 'My bills'));
     await app.saveExpense(expense('kept', amount: 500, edited: day.add(const Duration(days: 5))));
-    final n = await app.import(
+    final done = await app.import(
       [
         const Category(id: 'theirs', name: 'gym', icon: 'wallet', color: 2),
         app.category('food').copyWith(name: 'Groceries'),
@@ -77,7 +77,7 @@ void main() {
       [expense('kept', amount: 1), expense('new', cat: 'theirs'), expense('lost', cat: 'unknown')],
       currency: currencyFor('USD'),
     );
-    expect(n, 2);
+    expect((done.expenses, done.newer, done.other), (2, 1, true));
     final byId = {for (final e in app.expenses) e.id: e};
     expect(byId['kept']!.amount, 500);
     expect(byId['new']!.categoryId, 'mine');
@@ -85,6 +85,16 @@ void main() {
     expect(app.categoryName('food'), 'Groceries');
     expect(app.categoryName('bills'), 'My bills');
     expect(app.settings.currencyCode, 'PKR'); // there was data already
+  });
+
+  test('restoring the same backup twice changes nothing the second time', () async {
+    final app = await AppState.load();
+    final items = [expense('a'), expense('b')];
+    expect((await app.import([], items)).expenses, 2);
+    expect(await app.import([], items), (expenses: 0, debts: 0, newer: 0, other: false));
+    await app.deleteExpense('a');
+    expect((await app.import([], items)).expenses, 1);
+    expect(app.expenses.length, 2);
   });
 
   test('budgets alert once at 80% and once when exceeded, for this month only', () async {

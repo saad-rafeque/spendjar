@@ -12,7 +12,7 @@ A personal expense journal and analytics app built with Flutter. Log what you sp
 - **Budgets** – a monthly limit per category, with progress on Home and an alert at 80% and when you go over.
 - **Udhaar** – who owes you and whom you owe, with a balance per person. Not counted as spending.
 - **Daily reminders** – OS-scheduled local notifications (fire while the app is closed) on the weekdays and time you choose, with a selectable message. Tapping one opens *Add expense*. Permission is requested only when you turn reminders on.
-- **Export / import** – export to CSV (for spreadsheets) or JSON (full backup); restore from a JSON backup.
+- **Export / import** – save to the phone or share, as CSV (for spreadsheets) or JSON (full backup); restore from a JSON backup.
 - **In-app updates (Android)** – checks this repo's releases on launch and once a day in the background, notifies about a new version, then downloads, verifies and installs it from inside the app.
 - **Currencies** – PKR (default), USD, GBP, EUR, AED, SAR, INR.
 - **Themes** – system, light or dark (dark by default), in eight Material 3 colour themes; *Wallpaper* follows the phone's own colours (Android 12+).
@@ -60,7 +60,7 @@ lib/
     repository.dart    SQLite access (expenses, categories)
     settings_store.dart  Settings persisted in shared_preferences
   domain/
-    analytics.dart     Pure functions: periods, totals, comparisons, filtering
+    analytics.dart     Pure functions: periods, totals, comparisons, budgets, udhaar, filtering
   services/
     reminders.dart     Scheduled local notifications
     data_transfer.dart CSV / JSON export and JSON import
@@ -79,7 +79,7 @@ assets/                Logo and Inter font family
 - **Money is stored as integers** in minor units (paisa/cents), so totals never accumulate floating-point error. Amounts are always positive.
 - **Analytics are derived, never stored.** Every figure is computed from the raw expense list in `lib/domain/analytics.dart`, so edits and deletions are reflected everywhere automatically. The module is pure Dart and covered by unit tests.
 - **Dates are calendar-day based** (`Period` is a half-open `[start, end)` range), which keeps day counts correct across DST changes.
-- **Reminders use inexact alarms** to avoid the exact-alarm permission on Android, so a reminder may arrive a few minutes late while the device is dozing. See the `ponytail:` comment in `lib/services/reminders.dart` for the upgrade path.
+- **Reminders use exact alarms**, so they arrive at the chosen minute. Android 13+ grants `USE_EXACT_ALARM` automatically, but Google Play accepts it only for alarm and calendar apps; replace it before publishing there.
 
 ## Data and privacy
 
@@ -100,9 +100,13 @@ The JSON export is the full-fidelity backup:
   "exportedAt": "2026-01-31T22:00:00.000",
   "currency": "PKR",
   "categories": [ { "id": "food", "name": "Food", "icon": "food", "color": 4291998844, "position": 0 } ],
-  "expenses":   [ { "id": "…", "amount": 12500, "title": "Lunch", "category_id": "food", "occurred_at": 1769890000000, "occurred_local": "2026-01-31T21:06:40.000", "…": "…" } ]
+  "expenses":   [ { "id": "…", "amount": 12500, "title": "Lunch", "category_id": "food", "occurred_at": 1769890000000, "occurred_local": "2026-01-31T21:06:40.000", "…": "…" } ],
+  "budgets":    [ { "category_id": "food", "amount": 1000000, "updated_at": 1769890000000 } ],
+  "debts":      [ { "id": "…", "person": "Ali", "amount": 50000, "gave": 1, "date": "2026-01-31T00:00:00.000", "…": "…" } ]
 }
 ```
+
+`budgets` and `debts` are optional, so older backups restore as before.
 
 CSV columns: `Date, Time, Title, Category, Amount, Currency, Payment method, Recurring, Notes`.
 

@@ -13,25 +13,37 @@ import 'native.dart';
 
 enum ExportFormat { csv, json }
 
-/// Writes expenses to a file and opens the system share sheet.
+/// Writes expenses to a file that the user saves on the phone, or shares when
+/// [share] is set. Returns false if the user cancelled saving.
 /// JSON is the full-fidelity backup format and can be imported back.
-Future<void> exportExpenses({
+Future<bool> exportExpenses({
   required List<Expense> expenses,
   required List<Category> categories,
   required Currency currency,
   required ExportFormat format,
   required String label,
+  required bool share,
   Iterable<Budget> budgets = const [],
   Iterable<Debt> debts = const [],
 }) async {
   final name = 'lifesync-${label.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '-')}';
-  final dir = await getTemporaryDirectory();
-  final file = File(p.join(dir.path, '$name.${format.name}'));
-  await file.writeAsString(switch (format) {
+  final text = switch (format) {
     ExportFormat.csv => expensesCsv(expenses, categories, currency),
     ExportFormat.json => backupJson(expenses, categories, currency, budgets: budgets, debts: debts),
-  });
+  };
+  if (!share) {
+    final saved = await FilePicker.saveFile(
+      fileName: '$name.${format.name}',
+      bytes: utf8.encode(text),
+      mimeType: format == ExportFormat.csv ? 'text/csv' : 'application/json',
+    );
+    return saved != null;
+  }
+  final dir = await getTemporaryDirectory();
+  final file = File(p.join(dir.path, '$name.${format.name}'));
+  await file.writeAsString(text);
   await SharePlus.instance.share(ShareParams(files: [XFile(file.path)], subject: 'LifeSync – $label'));
+  return true;
 }
 
 String expensesCsv(List<Expense> list, List<Category> cats, Currency c) {

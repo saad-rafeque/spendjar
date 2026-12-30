@@ -79,7 +79,7 @@ class Reminders {
 
   /// Shows a budget alert now. False when notifications are not allowed, so the
   /// caller can tell the user another way.
-  Future<bool> showBudgetAlert(String title, String body) async {
+  Future<bool> showBudgetAlert(String categoryId, String title, String body) async {
     try {
       final android = _plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
       if (android == null || !(await android.areNotificationsEnabled() ?? false)) return false;
@@ -87,14 +87,15 @@ class Reminders {
         id: 100,
         title: title,
         body: body,
-        notificationDetails: const NotificationDetails(
+        notificationDetails: NotificationDetails(
           android: AndroidNotificationDetails(
             'budget_alerts',
             'Budget alerts',
+            tag: categoryId,
             channelDescription: 'When a category gets close to, or over, its monthly budget',
             importance: Importance.high,
             priority: Priority.high,
-            color: Color(0xFFC5E063),
+            color: const Color(0xFFC5E063),
           ),
         ),
       );
@@ -102,6 +103,15 @@ class Reminders {
     } catch (e) {
       debugPrint('budget alert failed: $e');
       return false;
+    }
+  }
+
+  /// Removes an alert that no longer applies, because its budget changed.
+  Future<void> clearBudgetAlert(String categoryId) async {
+    try {
+      await _plugin.cancel(id: 100, tag: categoryId);
+    } catch (e) {
+      debugPrint('clearing budget alert failed: $e');
     }
   }
 
@@ -140,15 +150,17 @@ class Reminders {
       ),
       iOS: DarwinNotificationDetails(),
     );
+    // On time to the minute. Android 12 lets the user switch exact alarms off;
+    // the reminder is then allowed to come later rather than not at all.
+    final exact =
+        await _plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()?.canScheduleExactNotifications() ??
+        true;
     for (final day in s.reminderDays) {
       await _plugin.zonedSchedule(
         id: day,
         scheduledDate: _next(day, s.reminderHour, s.reminderMinute),
         notificationDetails: details,
-        // ponytail: inexact avoids the exact-alarm permission; Android may
-        // deliver a few minutes late in doze. Switch to exactAllowWhileIdle
-        // plus SCHEDULE_EXACT_ALARM if users need the minute.
-        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+        androidScheduleMode: exact ? AndroidScheduleMode.exactAllowWhileIdle : AndroidScheduleMode.inexactAllowWhileIdle,
         title: 'LifeSync',
         body: s.reminderMessage,
         payload: _payload,

@@ -65,7 +65,7 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
                   textInputAction: TextInputAction.search,
                   onChanged: (q) => setState(() => _filter = _filter.copyWith(query: q)),
                   decoration: InputDecoration(
-                    hintText: 'Search name, category or notes',
+                    hintText: 'Search expenses',
                     prefixIcon: Icon(LucideIcons.search, size: 18, color: p.textMuted),
                     suffixIcon: _search.text.isEmpty
                         ? null

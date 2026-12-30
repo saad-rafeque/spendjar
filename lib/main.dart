@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show SynchronousFuture;
 import 'package:flutter/material.dart';
 
 import 'core/theme.dart';
@@ -32,6 +33,7 @@ class LifeSyncApp extends StatelessWidget {
     return MaterialApp(
       title: 'LifeSync',
       debugShowCheckedModeBanner: false,
+      localizationsDelegates: const [_MondayFirst()],
       theme: buildTheme(palette(Brightness.light)),
       darkTheme: buildTheme(palette(Brightness.dark)),
       themeMode: switch (settings.themeMode) {
@@ -44,4 +46,25 @@ class LifeSyncApp extends StatelessWidget {
       home: settings.onboarded ? const Shell() : const Onboarding(),
     );
   }
+}
+
+/// Date pickers start the week on Monday, like History, Analytics and the reminder days.
+class _MondayFirst extends LocalizationsDelegate<MaterialLocalizations> {
+  const _MondayFirst();
+
+  @override
+  bool isSupported(Locale locale) => true;
+
+  @override
+  Future<MaterialLocalizations> load(Locale locale) => SynchronousFuture(const _MondayLocalizations());
+
+  @override
+  bool shouldReload(_MondayFirst old) => false;
+}
+
+class _MondayLocalizations extends DefaultMaterialLocalizations {
+  const _MondayLocalizations();
+
+  @override
+  int get firstDayOfWeekIndex => 1;
 }
