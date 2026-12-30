@@ -1,4 +1,4 @@
-package com.lifesync.lifesync
+package io.github.saadrafeque.expenses
 
 import android.Manifest
 import android.app.NotificationChannel
@@ -137,7 +137,7 @@ object Updates {
         if (Build.VERSION.SDK_INT >= 26) {
             nm.createNotificationChannel(
                 NotificationChannel(CHANNEL, "App updates", NotificationManager.IMPORTANCE_DEFAULT)
-                    .apply { description = "Tells you when a new version of LifeSync is ready" }
+                    .apply { description = "Tells you when a new version of ${ctx.getString(R.string.app_name)} is ready" }
             )
         }
         val open = PendingIntent.getActivity(
@@ -147,9 +147,9 @@ object Updates {
         nm.notify(
             NOTIFICATION,
             NotificationCompat.Builder(ctx, CHANNEL)
-                .setSmallIcon(R.drawable.ic_stat_lifesync)
-                .setColor(0xFFC5E063.toInt())
-                .setContentTitle("LifeSync $version is available")
+                .setSmallIcon(R.drawable.ic_stat_app)
+                .setColor(0xFF1C7D61.toInt())
+                .setContentTitle("${ctx.getString(R.string.app_name)} $version is available")
                 .setContentText("Tap to update.")
                 .setContentIntent(open)
                 .setAutoCancel(true)
@@ -166,7 +166,7 @@ class UpdateJob : JobService() {
             try {
                 Updates.check(applicationContext, repo)
             } catch (e: Exception) {
-                Log.i("LifeSync", "update check failed: $e") // offline; tomorrow's run tries again
+                Log.i("Updates", "update check failed: $e") // offline; tomorrow's run tries again
             }
             jobFinished(params, false)
         }

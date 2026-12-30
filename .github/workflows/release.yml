@@ -56,7 +56,7 @@ jobs:
 
       - name: Publish release
         run: |
-          cp build/app/outputs/flutter-apk/app-release.apk "LifeSync-$GITHUB_REF_NAME.apk"
-          gh release create "$GITHUB_REF_NAME" "LifeSync-$GITHUB_REF_NAME.apk" --title "LifeSync $GITHUB_REF_NAME" --generate-notes
+          cp build/app/outputs/flutter-apk/app-release.apk "SpendJar-$GITHUB_REF_NAME.apk"
+          gh release create "$GITHUB_REF_NAME" "SpendJar-$GITHUB_REF_NAME.apk" --title "SpendJar $GITHUB_REF_NAME" --generate-notes
         env:
           GH_TOKEN: ${{ github.token }}

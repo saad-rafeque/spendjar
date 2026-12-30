@@ -28,7 +28,7 @@ class Reminders {
       await updateZone();
       await _plugin.initialize(
         settings: const InitializationSettings(
-          android: AndroidInitializationSettings('ic_stat_lifesync'),
+          android: AndroidInitializationSettings('ic_stat_app'),
           iOS: DarwinInitializationSettings(requestAlertPermission: false, requestBadgePermission: false, requestSoundPermission: false),
         ),
         onDidReceiveNotificationResponse: (r) {

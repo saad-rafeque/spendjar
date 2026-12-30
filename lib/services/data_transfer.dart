@@ -7,11 +7,18 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../core/brand.dart';
 import '../core/format.dart' show Formatter;
 import '../data/models.dart';
 import 'native.dart';
 
 enum ExportFormat { csv, json }
+
+/// Names a backup file may carry. The app grew out of LifeSync and restores
+/// its backups. After a rename, keep the old name here.
+const _knownApps = [appName, 'SpendJar', 'LifeSync'];
+
+final _filePrefix = appName.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '-');
 
 /// Writes expenses to a file that the user saves on the phone, or shares when
 /// [share] is set. Returns false if the user cancelled saving.
@@ -26,7 +33,7 @@ Future<bool> exportExpenses({
   Iterable<Budget> budgets = const [],
   Iterable<Debt> debts = const [],
 }) async {
-  final name = 'lifesync-${label.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '-')}';
+  final name = '$_filePrefix-${label.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '-')}';
   final text = switch (format) {
     ExportFormat.csv => expensesCsv(expenses, categories, currency),
     ExportFormat.json => backupJson(expenses, categories, currency, budgets: budgets, debts: debts),
@@ -42,7 +49,7 @@ Future<bool> exportExpenses({
   final dir = await getTemporaryDirectory();
   final file = File(p.join(dir.path, '$name.${format.name}'));
   await file.writeAsString(text);
-  await SharePlus.instance.share(ShareParams(files: [XFile(file.path)], subject: 'LifeSync – $label'));
+  await SharePlus.instance.share(ShareParams(files: [XFile(file.path)], subject: '$appName – $label'));
   return true;
 }
 
@@ -81,7 +88,7 @@ String backupJson(
   Iterable<Budget> budgets = const [],
   Iterable<Debt> debts = const [],
 }) => const JsonEncoder.withIndent('  ').convert({
-  'app': 'LifeSync',
+  'app': appName,
   'version': 1,
   'exportedAt': DateTime.now().toIso8601String(),
   'currency': currency.code,
@@ -107,16 +114,16 @@ class Backup {
 }
 
 /// Throws [FormatException] with a readable message for files that aren't
-/// LifeSync backups. Single damaged entries are skipped and counted.
+/// backups of this app or LifeSync. Single damaged entries are skipped and counted.
 Backup parseBackup(String text) {
-  const notBackup = FormatException('This file is damaged or not a LifeSync backup.');
+  const notBackup = FormatException('This file is damaged or not a $appName or LifeSync backup.');
   final Object? data;
   try {
     data = jsonDecode(text.startsWith('\uFEFF') ? text.substring(1) : text);
   } on FormatException {
     throw notBackup;
   }
-  if (data is! Map || data['app'] != 'LifeSync' || data['expenses'] is! List) throw notBackup;
+  if (data is! Map || !_knownApps.contains(data['app']) || data['expenses'] is! List) throw notBackup;
 
   final currency = data['currency'];
   var skipped = 0;
@@ -150,7 +157,7 @@ Backup parseBackup(String text) {
   return Backup(cats, items, budgets: budgets, debts: debts, currency: currencies.where((c) => c.code == currency).firstOrNull, skipped: skipped);
 }
 
-/// Lets the user pick a LifeSync JSON backup anywhere the system picker
+/// Lets the user pick a JSON backup anywhere the system picker
 /// reaches (Downloads, Google Drive, ...). Returns null if cancelled.
 Future<Backup?> pickBackup() async {
   final files = await FilePicker.pickFiles(type: FileType.custom, allowedExtensions: ['json']);
@@ -158,7 +165,7 @@ Future<Backup?> pickBackup() async {
   return parseBackup(await files.first.xFile.readAsString());
 }
 
-const _autoPrefix = 'lifesync-backup-';
+final _autoPrefix = '$_filePrefix-backup-';
 const _keepAuto = 14;
 
 /// Writes today's backup into the backup folder (one file per day, the

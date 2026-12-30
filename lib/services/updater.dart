@@ -12,7 +12,7 @@ import 'native.dart';
 
 /// GitHub repo whose releases are the app's update channel. Change it here
 /// only; the background check gets it from the app.
-const releasesRepo = 'Abdulwahab30/LifeSync-2.0';
+const releasesRepo = 'saad-rafeque/spendjar';
 
 class Update {
   const Update({required this.version, required this.page, this.notes = '', this.apk, this.size, this.sha256});
@@ -171,7 +171,7 @@ class Updater extends ChangeNotifier {
     final dir = Directory(p.join((await cacheDir()).path, 'updates'));
     if (await dir.exists()) await dir.delete(recursive: true); // older downloads
     await dir.create(recursive: true);
-    final part = File(p.join(dir.path, 'lifesync.apk.part'));
+    final part = File(p.join(dir.path, 'update.apk.part'));
     final client = HttpClient()..connectionTimeout = const Duration(seconds: 15);
     final out = part.openWrite();
     try {

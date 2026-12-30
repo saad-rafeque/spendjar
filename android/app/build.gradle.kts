@@ -7,7 +7,7 @@ plugins {
 }
 
 android {
-    namespace = "com.lifesync.lifesync"
+    namespace = "io.github.saadrafeque.expenses"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -18,8 +18,8 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "com.lifesync.lifesync"
+        // Permanent: phones treat another id as another app. Not tied to the app's name.
+        applicationId = "io.github.saadrafeque.expenses"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion

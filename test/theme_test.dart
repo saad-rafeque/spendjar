@@ -15,7 +15,7 @@ void main() {
         final p = Palette.of(theme, mode, wallpaper: 0xFF9C6B30);
         final pairs = {
           'text': (p.text, p.bg), 'muted': (p.textMuted, p.bg), 'faint': (p.textFaint, p.bg), 'accentText': (p.accentText, p.bg), //
-          'onAccent': (p.onAccent, p.accent), 'danger': (p.danger, p.bg), 'up': (p.up, p.bg), 'down': (p.down, p.bg),
+          'onAccent': (p.onAccent, p.accent), 'snackbar action': (buildTheme(p).snackBarTheme.actionTextColor!, p.toast), 'danger': (p.danger, p.bg), 'up': (p.up, p.bg), 'down': (p.down, p.bg),
           for (final (n, c) in [('card', p.card), ('sheet', p.sheet)]) ...{
             '$n text': (p.text, c), '$n muted': (p.textMuted, c), '$n faint': (p.textFaint, c), '$n accentText': (p.accentText, c), //
             '$n danger': (p.danger, c), '$n up': (p.up, c), '$n down': (p.down, c),

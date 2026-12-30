@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lifesync/core/brand.dart';
 import 'package:lifesync/data/models.dart';
 import 'package:lifesync/services/data_transfer.dart';
 
@@ -18,6 +19,12 @@ void main() {
     expect(b.categories.length, defaultCategories.length);
     expect(b.expenses.single.toMap(), expense('Tea', notes: 'چائے').toMap());
     expect(b.skipped, 0);
+  });
+
+  test('backups made by LifeSync restore too', () {
+    final j = jsonDecode(backupJson([expense('Tea')], defaultCategories, usd));
+    expect(j['app'], appName);
+    expect(parseBackup(jsonEncode({...j as Map, 'app': 'LifeSync'})).expenses.single.title, 'Tea');
   });
 
   test('budgets and udhaar round-trip; damaged ones are skipped; old backups have none', () {
@@ -44,7 +51,7 @@ void main() {
 
   test('damaged files give one readable message', () {
     for (final bad in ['', '{', '[]', '{"app":"Other","expenses":[]}', '{"app":"LifeSync"}']) {
-      expect(() => parseBackup(bad), throwsA(isA<FormatException>().having((e) => e.message, 'message', contains('not a LifeSync backup'))), reason: bad);
+      expect(() => parseBackup(bad), throwsA(isA<FormatException>().having((e) => e.message, 'message', contains('LifeSync backup'))), reason: bad);
     }
   });
 

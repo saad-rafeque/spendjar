@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="ic_launcher_background">#0F100D</color>
+    <color name="ic_launcher_background">#0D0F10</color>
+    <!-- Same as Palette.bg, so the app doesn't flash while it starts. -->
+    <color name="launch">#FBFBFA</color>
 </resources>

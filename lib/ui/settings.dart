@@ -496,11 +496,10 @@ class _ThemePicker extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
+    return Padding(
       padding: const EdgeInsets.symmetric(horizontal: gutter - 6),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Wrap(
+        runSpacing: 4,
         children: [
           for (final t in ColorTheme.values)
             if (t != ColorTheme.wallpaper || wallpaper != null)

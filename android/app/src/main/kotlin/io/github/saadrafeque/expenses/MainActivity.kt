@@ -1,4 +1,4 @@
-package com.lifesync.lifesync
+package io.github.saadrafeque.expenses
 
 import android.app.Activity
 import android.content.Intent

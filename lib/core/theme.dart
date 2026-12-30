@@ -143,8 +143,7 @@ class Palette extends ThemeExtension<Palette> {
     dark: false,
   );
 
-  /// A Material 3 palette generated from one colour. Same roles as the
-  /// default palettes: a bright fill with dark text on it in both modes.
+  /// A Material 3 palette generated from one colour.
   factory Palette.fromSeed(Color seed, Brightness brightness) {
     final s = ColorScheme.fromSeed(seedColor: seed, brightness: brightness);
     final dark = brightness == Brightness.dark;
@@ -160,10 +159,10 @@ class Palette extends ThemeExtension<Palette> {
       text: s.onSurface,
       textMuted: s.onSurfaceVariant,
       textFaint: Color.lerp(s.onSurfaceVariant, s.outline, dark ? 0.6 : 0.4)!,
-      accent: s.primaryFixedDim,
-      onAccent: s.onPrimaryFixed,
+      accent: s.primary,
+      onAccent: s.onPrimary,
       accentText: s.primary,
-      chart: dark ? s.primary : Color.lerp(s.primary, s.primaryFixedDim, 0.25)!,
+      chart: s.primary,
       chartMuted: s.primary.withValues(alpha: 0.2),
       danger: s.error,
       up: base.up,
@@ -286,7 +285,7 @@ ThemeData buildTheme(Palette p) {
       behavior: SnackBarBehavior.floating,
       backgroundColor: p.toast,
       contentTextStyle: text.bodyMedium!.copyWith(color: const Color(0xFFF1F2EC)),
-      actionTextColor: p.accent,
+      actionTextColor: p.dark ? p.accentText : scheme.inversePrimary,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
     ),
     dialogTheme: DialogThemeData(
