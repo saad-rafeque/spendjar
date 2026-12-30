@@ -88,7 +88,7 @@ class _MonthList extends StatelessWidget {
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Wrap(spacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                        Text(fmt.month(t.month), style: context.text.titleMedium),
+                        FitText(fmt.month(t.month), style: context.text.titleMedium),
                         if (current) Text('In progress', style: context.text.labelSmall!.copyWith(color: p.accentText)),
                       ]),
                       const SizedBox(height: 3),

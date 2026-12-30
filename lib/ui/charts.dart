@@ -27,28 +27,32 @@ const _tipValue = TextStyle(
 
 FlTitlesData _titles(BuildContext context, {required List<String> bottom, required double interval, bool right = true}) {
   final style = context.text.labelSmall!;
+  // Large system text may grow the axis labels by half; the axis makes room for them.
+  final scaler = MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.5);
+  final grow = scaler.scale(style.fontSize!) / style.fontSize!;
+  Widget label(String t) => Text(t, style: style, textScaler: scaler, maxLines: 1, softWrap: false);
   return FlTitlesData(
     topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
     leftTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
     rightTitles: AxisTitles(
       sideTitles: SideTitles(
         showTitles: right,
-        reservedSize: 44,
+        reservedSize: 8 + 36 * grow,
         interval: interval,
         getTitlesWidget: (v, meta) => v == 0 || v > meta.max
             ? const SizedBox.shrink()
-            : SideTitleWidget(meta: meta, space: 8, child: Text(fmt.compactBare(v * 100), style: style)),
+            : SideTitleWidget(meta: meta, space: 8, child: label(fmt.compactBare(v * 100))),
       ),
     ),
     bottomTitles: AxisTitles(
       sideTitles: SideTitles(
         showTitles: true,
-        reservedSize: 26,
+        reservedSize: 8 + 18 * grow,
         interval: 1,
         getTitlesWidget: (v, meta) {
           final i = v.round();
           if (i != v || i < 0 || i >= bottom.length || bottom[i].isEmpty) return const SizedBox.shrink();
-          return SideTitleWidget(meta: meta, space: 8, child: Text(bottom[i], style: style));
+          return SideTitleWidget(meta: meta, space: 8, child: label(bottom[i]));
         },
       ),
     ),
@@ -321,8 +325,9 @@ class _CategoryBreakdownState extends State<CategoryBreakdown> {
                 const SizedBox(width: 10),
                 Expanded(child: Text(widget.categoryOf(c.categoryId).name, style: context.text.bodyMedium)),
                 Text('${(c.share * 100).round()}%', style: context.text.labelMedium),
+                const SizedBox(width: 10),
                 SizedBox(
-                  width: 104,
+                  width: 98,
                   child: FitText(fmt.money(c.total), style: context.text.bodyMedium!.copyWith(fontWeight: FontWeight.w500), alignment: Alignment.centerRight),
                 ),
               ]),

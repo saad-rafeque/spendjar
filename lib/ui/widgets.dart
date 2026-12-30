@@ -234,7 +234,7 @@ class Stat extends StatelessWidget {
   Widget build(BuildContext context) => Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label, style: context.text.labelMedium),
+          FitText(label, style: context.text.labelMedium),
           const SizedBox(height: 4),
           FitText(value, style: context.text.titleMedium),
           if (detail != null) ...[
