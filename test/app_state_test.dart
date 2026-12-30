@@ -121,6 +121,38 @@ void main() {
     expect({for (final b in app.budgets) b.categoryId: b.amount}, {'food': 1000, 'bills': 7});
   });
 
+  test('udhaar: balances per person, settled people, and totals kept apart', () async {
+    final app = await AppState.load();
+    Future<void> add(String id, String who, int amount, bool gave, [int d = 1]) => app.saveDebt(
+      Debt(id: id, person: who, amount: amount, gave: gave, date: DateTime(2026, 1, d), createdAt: day, updatedAt: day),
+    );
+    await add('1', 'Ali', 500, true);
+    await add('2', ' ali ', 200, false, 2);
+    await add('3', 'Sara', 900, false);
+    await add('4', 'Bilal', 100, true);
+    await add('5', 'Bilal', 100, false);
+    final app2 = await AppState.load(); // survives a restart
+    expect([for (final p in personBalances(app2.debts)) (personKey(p.name), p.balance, p.entries.length)], [
+      ('sara', -900, 1),
+      ('ali', 300, 2),
+      ('bilal', 0, 2),
+    ]);
+    expect(debtTotals(app2.debts), (owedToMe: 300, iOwe: 900));
+    expect(app2.expenses, isEmpty); // never counted as spending
+    await app2.deleteDebt('2');
+    expect(debtTotals(app2.debts).owedToMe, 500);
+  });
+
+  test('udhaar entries are restored from a backup unless the one here is newer', () async {
+    final app = await AppState.load();
+    Debt debt(String id, int amount, DateTime edited) =>
+        Debt(id: id, person: 'Ali', amount: amount, gave: true, date: day, createdAt: day, updatedAt: edited);
+    await app.saveDebt(debt('a', 1, DateTime(2026, 5)));
+    await app.saveDebt(debt('b', 2, DateTime(2026, 5)));
+    await app.import([], [], debts: [debt('a', 10, DateTime(2026, 4)), debt('b', 20, DateTime(2026, 6)), debt('c', 30, DateTime(2026, 4))]);
+    expect({for (final d in app.debts) d.id: d.amount}, {'a': 1, 'b': 20, 'c': 30});
+  });
+
   test('widget data rolls over to the next day, week and month by itself', () async {
     final app = await AppState.load();
     await app.saveExpense(expense('x', amount: 100000, at: DateTime(2026, 12, 30, 9)));

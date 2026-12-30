@@ -325,6 +325,56 @@ BudgetStatus? crossedBudget(List<BudgetStatus> before, List<BudgetStatus> after)
 }
 
 // ---------------------------------------------------------------------------
+// Udhaar (money lent and borrowed)
+// ---------------------------------------------------------------------------
+
+int newestDebtFirst(Debt a, Debt b) {
+  final c = b.date.compareTo(a.date);
+  return c != 0 ? c : b.createdAt.compareTo(a.createdAt);
+}
+
+/// Names are the same person regardless of capitals and extra spaces.
+String personKey(String name) => name.trim().replaceAll(RegExp(r'\s+'), ' ').toLowerCase();
+
+class PersonBalance {
+  const PersonBalance(this.name, this.balance, this.entries);
+
+  /// As written in the latest entry.
+  final String name;
+
+  /// Positive: they owe the user. Negative: the user owes them.
+  final int balance;
+
+  /// Newest first.
+  final List<Debt> entries;
+}
+
+/// One balance per person: open ones first, the largest on top; then settled.
+/// [debts] must be sorted by [newestDebtFirst].
+List<PersonBalance> personBalances(List<Debt> debts) {
+  final groups = <String, List<Debt>>{};
+  for (final d in debts) {
+    groups.putIfAbsent(personKey(d.person), () => []).add(d);
+  }
+  return [
+    for (final g in groups.values) PersonBalance(g.first.person, g.fold(0, (s, d) => s + d.signed), g),
+  ]..sort((a, b) {
+      final c = b.balance.abs().compareTo(a.balance.abs());
+      return c != 0 ? c : personKey(a.name).compareTo(personKey(b.name));
+    });
+}
+
+/// What others owe the user, and what the user owes others. Kept apart: one
+/// person's debt doesn't pay another's.
+({int owedToMe, int iOwe}) debtTotals(List<Debt> debts) {
+  var owedToMe = 0, iOwe = 0;
+  for (final p in personBalances(debts)) {
+    p.balance > 0 ? owedToMe += p.balance : iOwe -= p.balance;
+  }
+  return (owedToMe: owedToMe, iOwe: iOwe);
+}
+
+// ---------------------------------------------------------------------------
 // Expense list filtering
 // ---------------------------------------------------------------------------
 

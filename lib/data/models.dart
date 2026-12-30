@@ -168,6 +168,61 @@ class Budget {
       );
 }
 
+/// One line in the udhaar (lending) book. A person's balance is everything
+/// given minus everything received, so a repayment is just an entry the other way.
+class Debt {
+  const Debt({
+    required this.id,
+    required this.person,
+    required this.amount,
+    required this.gave,
+    required this.date,
+    required this.createdAt,
+    required this.updatedAt,
+    this.notes,
+  });
+
+  final String id;
+  final String person;
+
+  /// Minor units, always positive.
+  final int amount;
+
+  /// True when the user handed money over (lent it, or paid back a loan);
+  /// false when the user received it.
+  final bool gave;
+
+  /// Calendar day.
+  final DateTime date;
+  final String? notes;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+
+  int get signed => gave ? amount : -amount;
+
+  Map<String, Object?> toMap() => {
+        'id': id,
+        'person': person,
+        'amount': amount,
+        'gave': gave ? 1 : 0,
+        'date': date.toIso8601String(),
+        'notes': notes,
+        'created_at': createdAt.millisecondsSinceEpoch,
+        'updated_at': updatedAt.millisecondsSinceEpoch,
+      };
+
+  factory Debt.fromMap(Map<String, Object?> m) => Debt(
+        id: m['id'] as String,
+        person: m['person'] as String,
+        amount: m['amount'] as int,
+        gave: m['gave'] == 1,
+        date: DateTime.parse(m['date'] as String),
+        notes: m['notes'] as String?,
+        createdAt: DateTime.fromMillisecondsSinceEpoch(m['created_at'] as int),
+        updatedAt: DateTime.fromMillisecondsSinceEpoch(m['updated_at'] as int),
+      );
+}
+
 /// Muted, low-chroma palette so categories read as a family, not a rainbow.
 const categoryPalette = <int>[
   0xFFD0B47C, // sand

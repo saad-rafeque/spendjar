@@ -13,6 +13,7 @@ import '../services/native.dart';
 import '../services/updater.dart';
 import '../state/app_state.dart';
 import 'budgets.dart';
+import 'udhaar.dart';
 import 'update_sheet.dart';
 import 'widgets.dart';
 
@@ -154,6 +155,12 @@ class SettingsScreen extends StatelessWidget {
           title: 'Monthly budgets',
           value: app.budgets.isEmpty ? 'None' : '${app.budgets.length}',
           onTap: () => openBudgets(context),
+        ),
+        _Row(
+          icon: LucideIcons.handCoins,
+          title: 'Udhaar',
+          value: app.debts.isEmpty ? 'None' : 'Open',
+          onTap: () => openUdhaar(context),
         ),
         const SectionLabel('Data'),
         _Row(icon: LucideIcons.download, title: 'Export expenses', value: 'CSV or JSON', onTap: () => showExportSheet(context)),
@@ -333,14 +340,14 @@ class _RestoreSheetState extends State<_RestoreSheet> {
     try {
       final data = await load();
       if (data == null) return;
-      final n = await app.import(data.categories, data.expenses, budgets: data.budgets, currency: data.currency);
+      final n = await app.import(data.categories, data.expenses, budgets: data.budgets, debts: data.debts, currency: data.currency);
       final kept = data.expenses.length - n;
       if (mounted) Navigator.pop(context);
       String count(int n) => '$n ${n == 1 ? 'expense' : 'expenses'}';
       messenger.showSnackBar(
         SnackBar(
           content: Text([
-            'Restored ${count(n)}.',
+            'Restored ${count(n)}${data.debts.isEmpty ? '' : ' and ${data.debts.length} udhaar ${data.debts.length == 1 ? 'entry' : 'entries'}'}.',
             if (kept > 0) 'Kept your newer version of ${count(kept)}.',
             if (data.skipped > 0) 'Skipped ${data.skipped} damaged ${data.skipped == 1 ? 'entry' : 'entries'}.',
             if (data.currency != null && data.currency!.code != app.settings.currencyCode)
@@ -674,6 +681,7 @@ class _ExportSheetState extends State<_ExportSheet> {
     final now = DateTime.now();
     final period = _period(now);
     final items = period == null ? app.expenses : inPeriod(app.expenses, period);
+    final empty = items.isEmpty && (_format == ExportFormat.csv || app.debts.isEmpty);
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(gutter, 16, gutter, 16),
       child: Column(
@@ -714,7 +722,7 @@ class _ExportSheetState extends State<_ExportSheet> {
           ),
           const SizedBox(height: 22),
           FilledButton(
-            onPressed: items.isEmpty || _busy
+            onPressed: empty || _busy
                 ? null
                 : () async {
                     setState(() {
@@ -726,6 +734,7 @@ class _ExportSheetState extends State<_ExportSheet> {
                         expenses: items.reversed.toList(),
                         categories: app.categories,
                         budgets: app.budgets,
+                        debts: app.debts,
                         currency: app.settings.currency,
                         format: _format,
                         label: period == null ? 'all expenses' : fmt.period(period),
@@ -736,7 +745,7 @@ class _ExportSheetState extends State<_ExportSheet> {
                       if (mounted) setState(() => _busy = false);
                     }
                   },
-            child: Text(items.isEmpty ? 'Nothing to export' : 'Export'),
+            child: Text(empty ? 'Nothing to export' : 'Export'),
           ),
           if (_error != null) ...[
             const SizedBox(height: 12),

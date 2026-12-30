@@ -49,24 +49,23 @@ class BudgetBar extends StatelessWidget {
           child: LinearProgressIndicator(value: status.share.clamp(0, 1), minHeight: 6, backgroundColor: p.hairline, color: color),
         ),
         const SizedBox(height: 6),
-        Row(
-          children: [
-            Expanded(
-              child: FitText('${fmt.money(status.spent)} of ${fmt.money(status.limit)}', style: context.text.labelSmall),
-            ),
-            const SizedBox(width: 12),
-            ConstrainedBox(
-              constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.4),
-              child: FitText(
+        // Long amounts and large text move to a second line.
+        SizedBox(
+          width: double.infinity,
+          child: Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            spacing: 12,
+            children: [
+              Text('${fmt.money(status.spent)} of ${fmt.money(status.limit)}', style: context.text.labelSmall),
+              Text(
                 _leftText(status),
-                alignment: Alignment.centerRight,
                 style: context.text.labelSmall!.copyWith(
                   color: status.level == BudgetLevel.ok ? p.textMuted : color,
                   fontWeight: FontWeight.w600,
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ],
     );

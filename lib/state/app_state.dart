@@ -19,7 +19,7 @@ import '../services/updater.dart';
 // ponytail: whole history lives in memory; fine for years of personal
 // expenses. Move to per-period SQL queries if lists reach ~100k rows.
 class AppState extends ChangeNotifier {
-  AppState(this._repo, this._store, this.reminders, this.settings, this.categories, this.expenses, this.budgets) {
+  AppState(this._repo, this._store, this.reminders, this.settings, this.categories, this.expenses, this.budgets, this.debts) {
     fmt.currency = settings.currency;
     addListener(() {
       _dirty = true;
@@ -42,7 +42,7 @@ class AppState extends ChangeNotifier {
     final settings = store.load();
     // Alarms don't survive a force stop, and must follow the phone's time zone.
     if (settings.onboarded) unawaited(reminders.schedule(settings));
-    return AppState(repo, store, reminders, settings, await repo.categories(), await repo.expenses(), await repo.budgets());
+    return AppState(repo, store, reminders, settings, await repo.categories(), await repo.expenses(), await repo.budgets(), await repo.debts());
   }
 
   final Repository _repo;
@@ -57,6 +57,9 @@ class AppState extends ChangeNotifier {
 
   /// At most one per category.
   List<Budget> budgets;
+
+  /// Newest first.
+  List<Debt> debts;
 
   static const _uuid = Uuid();
   static String newId() => _uuid.v4();
@@ -79,6 +82,18 @@ class AppState extends ChangeNotifier {
     expenses = [...expenses.where((x) => x.id != e.id), e]..sort(newestFirst);
     notifyListeners();
     return crossedBudget(before, budgetStatuses(expenses, budgets, now));
+  }
+
+  Future<void> saveDebt(Debt d) async {
+    await _repo.saveDebt(d);
+    debts = await _repo.debts();
+    notifyListeners();
+  }
+
+  Future<void> deleteDebt(String id) async {
+    await _repo.deleteDebt(id);
+    debts = await _repo.debts();
+    notifyListeners();
   }
 
   /// Sets the monthly limit for a category; null removes it.
@@ -119,12 +134,13 @@ class AppState extends ChangeNotifier {
   ///  * a built-in category takes the backup's name, icon and colour only if it
   ///    was never customised here;
   ///  * a category with the same name as one here is merged into it;
-  ///  * a budget is taken over unless the one here is newer;
+  ///  * a budget or udhaar entry is taken over unless the one here is newer;
   ///  * [currency] applies only when there are no expenses here yet.
   Future<int> import(
     List<Category> cats,
     List<Expense> items, {
     List<Budget> budgets = const [],
+    List<Debt> debts = const [],
     Currency? currency,
   }) async {
     final local = {for (final c in categories) c.id: c};
@@ -154,7 +170,7 @@ class AppState extends ChangeNotifier {
         if (existing[e.id] == null || !existing[e.id]!.updatedAt.isAfter(e.updatedAt))
           e.copyWith(categoryId: target[e.categoryId] ?? Category.otherId),
     ];
-    final firstData = expenses.isEmpty;
+    final firstData = expenses.isEmpty && this.debts.isEmpty;
     final limits = {for (final b in this.budgets) b.categoryId: b};
     final mergedBudgets = <Budget>[];
     for (final b in budgets) {
@@ -162,9 +178,15 @@ class AppState extends ChangeNotifier {
       if (id == null || (limits[id]?.updatedAt.isAfter(b.updatedAt) ?? false)) continue;
       mergedBudgets.add(Budget(categoryId: id, amount: b.amount, updatedAt: b.updatedAt));
     }
-    await _repo.import(save, merged, budgets: mergedBudgets);
+    final known = {for (final d in this.debts) d.id: d};
+    final mergedDebts = [
+      for (final d in debts)
+        if (!(known[d.id]?.updatedAt.isAfter(d.updatedAt) ?? false)) d,
+    ];
+    await _repo.import(save, merged, budgets: mergedBudgets, debts: mergedDebts);
     categories = await _repo.categories();
     this.budgets = await _repo.budgets();
+    this.debts = await _repo.debts();
     expenses = await _repo.expenses();
     if (firstData && currency != null && currency.code != settings.currencyCode) {
       await updateSettings(settings.copyWith(currencyCode: currency.code));
@@ -252,12 +274,12 @@ class AppState extends ChangeNotifier {
       debugPrint('widget update failed: $e');
     }
     final folder = backupFolder;
-    if (folder == null || expenses.isEmpty) return;
+    if (folder == null || expenses.isEmpty && debts.isEmpty) return;
     try {
       final last = _store.lastBackupFile;
       final name = await writeAutoBackup(
         folder,
-        backupJson(expenses.reversed.toList(), categories, settings.currency, budgets: budgets),
+        backupJson(expenses.reversed.toList(), categories, settings.currency, budgets: budgets, debts: debts),
         lastFile: last,
       );
       if (name != last) await _store.setLastBackupFile(name);

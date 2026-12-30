@@ -1,7 +1,7 @@
 import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 
-import '../domain/analytics.dart' show newestFirst;
+import '../domain/analytics.dart' show newestDebtFirst, newestFirst;
 import 'models.dart';
 
 /// SQLite persistence for expenses and categories. Nothing here knows about
@@ -51,7 +51,7 @@ class Repository {
     return Repository(db);
   }
 
-  static const _version = 3;
+  static const _version = 4;
 
   /// Schema changes since version 1. New databases run them too, so there is
   /// one path to the current schema. Existing rows are never dropped.
@@ -70,6 +70,19 @@ class Repository {
         CREATE TABLE budgets(
           category_id TEXT PRIMARY KEY REFERENCES categories(id) ON DELETE CASCADE,
           amount INTEGER NOT NULL CHECK (amount > 0),
+          updated_at INTEGER NOT NULL
+        )''');
+    }
+    if (from < 4) {
+      await db.execute('''
+        CREATE TABLE debts(
+          id TEXT PRIMARY KEY,
+          person TEXT NOT NULL,
+          amount INTEGER NOT NULL CHECK (amount > 0),
+          gave INTEGER NOT NULL,
+          date TEXT NOT NULL,
+          notes TEXT,
+          created_at INTEGER NOT NULL,
           updated_at INTEGER NOT NULL
         )''');
     }
@@ -112,15 +125,29 @@ class Repository {
         await tx.delete('categories', where: 'id = ?', whereArgs: [id]);
       });
 
+  Future<List<Debt>> debts() async =>
+      (await _db.query('debts')).map(Debt.fromMap).toList()..sort(newestDebtFirst);
+
+  Future<void> saveDebt(Debt d) =>
+      _db.insert('debts', d.toMap(), conflictAlgorithm: ConflictAlgorithm.replace);
+
+  Future<void> deleteDebt(String id) => _db.delete('debts', where: 'id = ?', whereArgs: [id]);
+
   /// Inserts or replaces by id, so re-importing the same backup is harmless.
   /// The caller decides which rows win.
-  Future<void> import(List<Category> cats, List<Expense> items, {List<Budget> budgets = const []}) => _db.transaction((tx) async {
+  Future<void> import(List<Category> cats, List<Expense> items, {
+    List<Budget> budgets = const [],
+    List<Debt> debts = const [],
+  }) => _db.transaction((tx) async {
         for (final c in cats) {
           await _putCategory(tx, c);
         }
         final b = tx.batch();
         for (final x in budgets) {
           b.insert('budgets', x.toMap(), conflictAlgorithm: ConflictAlgorithm.replace);
+        }
+        for (final d in debts) {
+          b.insert('debts', d.toMap(), conflictAlgorithm: ConflictAlgorithm.replace);
         }
         for (final e in items) {
           b.insert('expenses', e.toMap(), conflictAlgorithm: ConflictAlgorithm.replace);

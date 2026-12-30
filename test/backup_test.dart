@@ -20,6 +20,20 @@ void main() {
     expect(b.skipped, 0);
   });
 
+  test('budgets and udhaar round-trip; damaged ones are skipped; old backups have none', () {
+    final at = DateTime(2026, 1, 2);
+    final debt = Debt(id: 'd', person: 'Ali', amount: 5, gave: false, date: at, notes: 'x', createdAt: at, updatedAt: at);
+    final budget = Budget(categoryId: 'food', amount: 9, updatedAt: at);
+    final j = jsonDecode(backupJson([], defaultCategories, usd, budgets: [budget], debts: [debt]));
+    (j['debts'] as List).addAll([{...debt.toMap(), 'person': ' '}, {...debt.toMap(), 'amount': 0}, 'junk']);
+    var b = parseBackup(jsonEncode(j));
+    expect(b.budgets.single.toMap(), budget.toMap());
+    expect(b.debts.single.toMap(), debt.toMap());
+    j..remove('debts')..remove('budgets');
+    b = parseBackup(jsonEncode(j));
+    expect([b.budgets, b.debts, b.skipped], [[], [], 0]);
+  });
+
   test('the calendar day survives a change of time zone', () {
     final m = expense('Late dinner').toMap();
     m['occurred_at'] = (m['occurred_at'] as int) - const Duration(hours: 10).inMilliseconds; // another zone's reading
