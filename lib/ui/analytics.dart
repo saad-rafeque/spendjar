@@ -121,9 +121,9 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
     );
 
     return CustomScrollView(slivers: [
-      const SliverToBoxAdapter(child: TabHeader('Analytics')),
-        const SliverToBoxAdapter(child: SizedBox(height: 18)),
-      SliverToBoxAdapter(
+      const SliverPart(child: TabHeader('Analytics')),
+        const SliverPart(child: SizedBox(height: 18)),
+      SliverPart(
         child: Pills(
           values: _Range.values,
           selected: _range,
@@ -132,7 +132,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
         ),
       ),
       if (app.expenses.isEmpty)
-        const SliverToBoxAdapter(
+        const SliverPart(
           child: EmptyState(
             title: 'Nothing to analyse yet',
             body: 'Charts and comparisons are calculated from the expenses you record.',
@@ -140,7 +140,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
         )
       else ...[
         // Summary
-        SliverToBoxAdapter(
+        SliverPart(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(gutter, 26, gutter, 0),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -163,8 +163,8 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
           ),
         ),
         // Spending over time
-        const SliverToBoxAdapter(child: SectionLabel('Spending over time')),
-        SliverToBoxAdapter(
+        const SliverPart(child: SectionLabel('Spending over time')),
+        SliverPart(
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: gutter - 4),
             child: Panel(
@@ -186,11 +186,11 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
           ),
         ),
         // Weekday pattern
-        SliverToBoxAdapter(
+        SliverPart(
           child: SectionLabel('By day of week',
               trailing: Text('Total in range', style: context.text.labelSmall)),
         ),
-        SliverToBoxAdapter(
+        SliverPart(
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: gutter - 4),
             child: Bars(
@@ -203,8 +203,8 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
           ),
         ),
         // Categories
-        const SliverToBoxAdapter(child: SectionLabel('Categories')),
-        SliverToBoxAdapter(
+        const SliverPart(child: SectionLabel('Categories')),
+        SliverPart(
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: gutter),
             child: cats.isEmpty
@@ -213,10 +213,10 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
           ),
         ),
         // Monthly trend
-        SliverToBoxAdapter(
+        SliverPart(
           child: SectionLabel('Monthly trend', trailing: Text('6 months to ${fmt.monthShort(anchorMonth)}', style: context.text.labelSmall)),
         ),
-        SliverToBoxAdapter(
+        SliverPart(
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: gutter - 4),
             child: Bars(
@@ -229,8 +229,8 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
           ),
         ),
         // Month comparison
-        const SliverToBoxAdapter(child: SectionLabel('Compare months')),
-        SliverToBoxAdapter(
+        const SliverPart(child: SectionLabel('Compare months')),
+        SliverPart(
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: gutter),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -273,8 +273,8 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
         ),
         // Category trend
         if (topIds.isNotEmpty) ...[
-          const SliverToBoxAdapter(child: SectionLabel('Top categories over time')),
-          SliverToBoxAdapter(
+          const SliverPart(child: SectionLabel('Top categories over time')),
+          SliverPart(
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: gutter - 4),
               child: Lines(
@@ -287,7 +287,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
               ),
             ),
           ),
-          SliverToBoxAdapter(
+          SliverPart(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(gutter, 12, gutter, 0),
               child: Wrap(spacing: 18, runSpacing: 8, children: [
@@ -302,7 +302,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
           ),
         ],
         if (insights.isNotEmpty) ...[
-          SliverToBoxAdapter(child: SectionLabel('${fmt.monthName(now)} in numbers')),
+          SliverPart(child: SectionLabel('${fmt.monthName(now)} in numbers')),
           SliverList.list(children: [
             for (final line in insights)
               Padding(

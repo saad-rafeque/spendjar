@@ -137,7 +137,6 @@ class _SceneViewState extends State<SceneView> with SingleTickerProviderStateMix
       child: LayoutBuilder(
         builder: (context, box) {
           final h = box.maxHeight * 1.08, w = math.max(h * 1200 / 2100, box.maxWidth * 1.24);
-          final spare = w - box.maxWidth;
           return TweenAnimationBuilder<double>(
             tween: Tween(end: (motion?.tab ?? 0) / 4),
             duration: Duration(milliseconds: stillMotion(context) ? 0 : 1100),
@@ -155,33 +154,59 @@ class _SceneViewState extends State<SceneView> with SingleTickerProviderStateMix
                 RepaintBoundary(child: CustomPaint(painter: _Sky(_c, p.chart2))),
               ],
             ),
-            builder: (context, tab, child) => AnimatedBuilder(
-              animation: Listenable.merge([_c, scroll]),
-              child: child,
-              builder: (_, child) {
-                final a = _c.value * 2 * math.pi, down = scroll.value.clamp(0.0, 900.0);
-                return Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    OverflowBox(
-                      alignment: Alignment.topLeft,
-                      minWidth: w, maxWidth: w, minHeight: h, maxHeight: h, //
-                      child: Transform.translate(
-                        offset: Offset(-spare * (0.08 + 0.84 * tab) + 5 * math.sin(a), -(h - box.maxHeight) * (0.35 + 0.6 * down / 900) + 5 * math.cos(a * 2)),
-                        child: child,
-                      ),
-                    ),
-                    // Darker once the page is scrolled, so text stays easy to read.
-                    ColoredBox(color: p.bg.withValues(alpha: _veil + 0.26 * (down / 260).clamp(0, 1))),
-                  ],
-                );
-              },
+            // Moved and veiled while painting: scrolling builds and lays out nothing here.
+            builder: (context, tab, child) => CustomPaint(
+              foregroundPainter: _Veil(scroll, p.bg, _veil),
+              child: Flow(
+                delegate: _Drift(time: _c, scroll: scroll, tab: tab, picture: Size(w, h)),
+                children: [child!],
+              ),
             ),
           );
         },
       ),
     );
   }
+}
+
+/// Slides the picture with the open tab, the scrolling and time.
+class _Drift extends FlowDelegate {
+  _Drift({required this.time, required this.scroll, required this.tab, required this.picture}) : super(repaint: Listenable.merge([time, scroll]));
+  final Animation<double> time;
+  final ValueNotifier<double> scroll;
+  final double tab;
+  final Size picture;
+
+  @override
+  BoxConstraints getConstraintsForChild(int i, BoxConstraints constraints) => BoxConstraints.tight(picture);
+
+  @override
+  void paintChildren(FlowPaintingContext context) {
+    final a = time.value * 2 * math.pi, down = scroll.value.clamp(0.0, 900.0);
+    final spare = picture.width - context.size.width, below = picture.height - context.size.height;
+    context.paintChild(0, transform: Matrix4.translationValues(-spare * (0.08 + 0.84 * tab) + 5 * math.sin(a), -below * (0.35 + 0.6 * down / 900) + 5 * math.cos(a * 2), 0));
+  }
+
+  @override
+  bool shouldRelayout(_Drift old) => old.picture != picture;
+
+  @override
+  bool shouldRepaint(_Drift old) => old.tab != tab || old.picture != picture || old.scroll != scroll || old.time != time;
+}
+
+/// Darkens the picture, more once the page is scrolled, so text stays easy to read.
+class _Veil extends CustomPainter {
+  _Veil(this.scroll, this.color, this.least) : super(repaint: scroll);
+  final ValueNotifier<double> scroll;
+  final Color color;
+  final double least;
+
+  @override
+  void paint(Canvas canvas, Size size) =>
+      canvas.drawRect(Offset.zero & size, Paint()..color = color.withValues(alpha: least + 0.26 * (scroll.value / 260).clamp(0.0, 1.0)));
+
+  @override
+  bool shouldRepaint(_Veil old) => old.color != color || old.least != least || old.scroll != scroll;
 }
 
 /// How far a falling star is, 0..1, and which one; null between two of them.

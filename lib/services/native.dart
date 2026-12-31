@@ -79,6 +79,11 @@ class Native {
     if (_on) await _ch.invokeMethod('hideInRecents', hide);
   }
 
+  /// Asks for a slower screen while this app is open; other apps keep theirs.
+  static Future<void> setFrameRate(double hz) async {
+    if (_on) await _ch.invokeMethod('setFrameRate', hz);
+  }
+
   /// Checks once a day in the background, and notifies when [repo] has a newer release.
   static Future<void> scheduleUpdateCheck(String repo) async {
     if (_on) await _ch.invokeMethod('scheduleUpdateCheck', repo);

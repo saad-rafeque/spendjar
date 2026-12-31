@@ -67,6 +67,11 @@ class MainActivity : FlutterActivity() {
                             else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
                             result.success(null)
                         }
+                        "setFrameRate" -> {
+                            val hz = call.arguments as Double
+                            window.attributes = window.attributes.apply { preferredRefreshRate = hz.toFloat() }
+                            result.success(null)
+                        }
                         "scheduleUpdateCheck" -> {
                             Updates.schedule(this@MainActivity, call.arguments as String)
                             result.success(null)

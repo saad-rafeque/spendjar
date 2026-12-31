@@ -207,7 +207,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
                             switchInCurve: drift,
                             switchOutCurve: Curves.easeInCubic,
                             transitionBuilder: (child, t) => ScaleTransition(scale: t, child: child),
-                            child: add ? const _AddButton() : const SizedBox.shrink(),
+                            child: add ? const RepaintBoundary(child: _AddButton()) : const SizedBox.shrink(),
                           ),
                         ),
                       ),
@@ -215,7 +215,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
                   ),
                 ),
             // A real bottom bar: the keyboard covers it and messages sit above it.
-            bottomNavigationBar: _NavBar(
+            bottomNavigationBar: RepaintBoundary(child: _NavBar(
               child: Stack(children: [
                 Positioned.fill(child: _NavMarker(index: _tab, count: _tabs.length)),
                 Row(children: [
@@ -223,7 +223,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
                     Expanded(child: _NavItem(icon: icon, label: label, selected: i == _tab, onTap: () => _select(i))),
                 ]),
               ]),
-            ),
+            )),
               ),
             ),
           ),

@@ -17,6 +17,7 @@ Version numbers go major.minor.patch.
 
 - Charts draw themselves when they come into view: lines run from left to right with a lit end, bars rise and glow, the category ring turns open. A finger moving over a chart feels each point.
 
+- Made for budget phones too: while you scroll, the app now redraws only what changed. A phone that still can't keep up gets a steady 60 frames a second, and then a simpler look without blur or moving background.
 - Lighter on the phone: only the Glass theme still blurs what is behind the bottom bar, and fewer pictures stay in memory.
 
 ### Fixed

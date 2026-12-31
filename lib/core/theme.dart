@@ -35,6 +35,7 @@ class Palette extends ThemeExtension<Palette> {
     this.glow = const [],
     this.scene,
     this.moving = true,
+    this.simple = false,
     Color? chart2,
   }) : chart2 = chart2 ?? chart;
 
@@ -50,6 +51,9 @@ class Palette extends ThemeExtension<Palette> {
 
   /// Whether the scene moves.
   final bool moving;
+
+  /// For phones that can't keep up: nothing blurs and the scene stands still.
+  final bool simple;
 
   /// Where the chart colour runs to at the top of bars and the end of lines.
   final Color chart2;
@@ -327,8 +331,9 @@ class Palette extends ThemeExtension<Palette> {
 
   /// This look with the user's own choices: an [own] accent colour, and how
   /// solid cards are ([fill]) where something shows through them.
-  Palette tuned({int? own, double? fill, bool moving = true}) {
-    if (own == null && (fill == null || !glass) && moving == this.moving) return this;
+  Palette tuned({int? own, double? fill, bool moving = true, bool simple = false}) {
+    moving = moving && !simple;
+    if (own == null && (fill == null || !glass) && moving == this.moving && simple == this.simple) return this;
     // Lighter or darker until it reads as text on the page and on cards.
     Color readable(Color c) {
       final under = [bg, Color.alphaBlend(card, bg)];
@@ -345,7 +350,7 @@ class Palette extends ThemeExtension<Palette> {
       bg: bg, card: fill == null || !glass ? card : card.withValues(alpha: fill), sheet: sheet, cardBorder: cardBorder, hairline: hairline, //
       field: field, text: text, textMuted: textMuted, textFaint: textFaint, accent: a ?? accent, onAccent: on ?? onAccent, //
       accentText: read ?? accentText, chart: read ?? chart, chart2: read == null ? chart2 : Color.lerp(read, dark ? Colors.white : Colors.black, 0.45)!, //
-      chartMuted: read?.withValues(alpha: 0.25) ?? chartMuted, danger: danger, up: up, down: down, toast: toast, dark: dark, glow: glow, scene: scene, moving: moving,
+      chartMuted: read?.withValues(alpha: 0.25) ?? chartMuted, danger: danger, up: up, down: down, toast: toast, dark: dark, glow: glow, scene: scene, moving: moving, simple: simple,
       scheme: read == null ? scheme : scheme.copyWith(primary: read, onPrimary: dark ? const Color(0xFF101010) : Colors.white, secondary: read, inversePrimary: dark ? read : null),
     );
   }
@@ -535,7 +540,7 @@ class Panel extends StatelessWidget {
 
   /// Blurring makes the phone draw the whole page a second time, in every
   /// frame. Only the Glass theme, which is about that look, pays for it.
-  static bool _blurs(Palette p) => p.glass && p.scene == null;
+  static bool _blurs(Palette p) => p.glass && p.scene == null && !p.simple;
 
   Widget _glass(Palette p) {
     final corners = borderRadius ?? BorderRadius.circular(radius + 6);

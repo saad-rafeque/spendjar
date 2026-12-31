@@ -554,7 +554,8 @@ class _TabSliderState extends State<TabSlider> with SingleTickerProviderStateMix
                         child: Opacity(
                           // One after the other, so two pages of text never show through each other.
                           opacity: (current ? (t - 0.3) / 0.7 : 1 - t / 0.3).clamp(0, 1),
-                          child: Material(color: widget.color, child: tab)),
+                          // Its own layer: scrolling a tab doesn't redraw the bar and the + button.
+                          child: RepaintBoundary(child: Material(color: widget.color, child: tab))),
                       ),
                     ),
                   ),

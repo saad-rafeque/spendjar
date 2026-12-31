@@ -51,6 +51,7 @@ lib/
     reminders.dart     Scheduled local notifications
     data_transfer.dart CSV / JSON export and JSON import
     drive_sync.dart    Google sign-in and the synced file in Drive
+    pace.dart          Eases off on phones too slow for the screen's frame rate
     updater.dart       Finds, downloads and verifies new releases
   state/
     app_state.dart     App-wide state (AppScope)

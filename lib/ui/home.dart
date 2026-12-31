@@ -41,7 +41,7 @@ class HomeScreen extends StatelessWidget {
     final todayIndex = now.day - 1;
 
     return CustomScrollView(slivers: [
-      SliverToBoxAdapter(
+      SliverPart(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(gutter, 16, gutter, 0),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -86,7 +86,7 @@ class HomeScreen extends StatelessWidget {
           ...switch (card) {
             HomeCard.daily => [
             if (s.count > 0)
-              SliverToBoxAdapter(
+              SliverPart(
                 child: Rise(
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(gutter, 28, gutter, 0),
@@ -122,11 +122,11 @@ class HomeScreen extends StatelessWidget {
                 ),
               ),
             ],
-            HomeCard.budgets => const [SliverToBoxAdapter(child: HomeBudgets())],
-            HomeCard.udhaar => const [SliverToBoxAdapter(child: HomeUdhaar())],
+            HomeCard.budgets => const [SliverPart(child: HomeBudgets())],
+            HomeCard.udhaar => const [SliverPart(child: HomeUdhaar())],
             HomeCard.insights => [
             if (insights.isNotEmpty) ...[
-              const SliverToBoxAdapter(child: SectionLabel('This month')),
+              const SliverPart(child: SectionLabel('This month')),
               SliverList.list(children: [
                 for (final line in insights.take(3))
                   Padding(
@@ -145,7 +145,7 @@ class HomeScreen extends StatelessWidget {
             ],
             ],
             HomeCard.recent => [
-            SliverToBoxAdapter(
+            SliverPart(
               child: SectionLabel(
                 'Recent',
                 trailing: recent.isEmpty ? null : TextButton(onPressed: onSeeAll, child: const Text('See all')),
@@ -153,7 +153,7 @@ class HomeScreen extends StatelessWidget {
               ),
             ),
             if (recent.isEmpty)
-              SliverToBoxAdapter(
+              SliverPart(
                 child: EmptyState(
                   title: 'No expenses recorded yet.',
                   body: 'Start with your first expense and your spending history will appear here.',
@@ -166,7 +166,7 @@ class HomeScreen extends StatelessWidget {
                 for (final (i, e) in recent.indexed) Rise(key: ValueKey(e.id), order: i, child: ExpenseRow(e, showDay: true)),
               ]),
             if (recent.isNotEmpty)
-              SliverToBoxAdapter(
+              SliverPart(
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(gutter - 8, 8, gutter, 0),
                   child: Align(
