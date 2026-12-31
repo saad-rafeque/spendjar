@@ -46,3 +46,15 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# Signing keys and other secrets: never commit these
+*.jks
+*.keystore
+*.p12
+*.pem
+*.pfx
+key.properties
+.env
+.env.*
+google-services.json
+GoogleService-Info.plist

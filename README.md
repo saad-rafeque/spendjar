@@ -1,72 +1,96 @@
-<p align="center"><img src="assets/icon.png" width="96" alt="SpendJar icon"></p>
-
-<h1 align="center">SpendJar</h1>
-
-<p align="center">A private expense journal for Android. Record what you spend, see where it goes, and keep every record on your own phone.</p>
+<p align="center"><img src="docs/images/banner.webp" alt="SpendJar: know where your money goes, and who owes you. No account, no ads, no subscription."></p>
 
 <p align="center">
+<a href="https://github.com/saad-rafeque/spendjar/releases/latest"><img src="https://img.shields.io/github/v/release/saad-rafeque/spendjar?label=release&color=1C7D61" alt="Latest release"></a>
 <a href="https://github.com/saad-rafeque/spendjar/actions/workflows/ci.yml"><img src="https://github.com/saad-rafeque/spendjar/actions/workflows/ci.yml/badge.svg" alt="Tests"></a>
+<img src="https://img.shields.io/badge/Android-app-1C7D61?logo=android&logoColor=white" alt="Android app">
 <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-1C7D61" alt="MIT License"></a>
 </p>
 
-## Screenshots
+<h3 align="center"><a href="https://github.com/saad-rafeque/spendjar/releases/latest">⬇️ Download for Android</a></h3>
 
-| Home | Analytics | New expense | Budgets |
-|:---:|:---:|:---:|:---:|
-| <img src="docs/screenshots/home.png" width="200" alt="Home screen"> | <img src="docs/screenshots/analytics.png" width="200" alt="Analytics"> | <img src="docs/screenshots/new-expense.png" width="200" alt="New expense form"> | <img src="docs/screenshots/budgets.png" width="200" alt="Monthly budgets"> |
+## 💡 Why we built it
 
-| Light mode | Udhaar | Calendar | Colour themes |
-|:---:|:---:|:---:|:---:|
-| <img src="docs/screenshots/home-light.png" width="200" alt="Home screen in light mode"> | <img src="docs/screenshots/udhaar.png" width="200" alt="Udhaar: who owes whom"> | <img src="docs/screenshots/calendar-violet.png" width="200" alt="Calendar in the Violet theme"> | <img src="docs/screenshots/themes.png" width="200" alt="Colour themes in Settings"> |
+Many money apps want an account, a subscription or your bank login. We wanted something smaller: write down an expense in seconds, see the month at a glance, and remember who owes whom.
 
-The data shown is made up.
+So SpendJar opens straight to your numbers, works offline, and has nothing to buy.
 
-## Install
+## ✨ What makes it different
 
-1. Download the APK from the [latest release](https://github.com/saad-rafeque/spendjar/releases/latest) on your Android phone.
-2. Open it, and allow your browser to install apps if Android asks.
-3. Later versions arrive inside the app: it tells you when one is ready, and you choose when to install it.
+| | Some popular apps | SpendJar |
+|:---:|---|---|
+| 👤 | Sign in before you start | No account at all |
+| 💳 | More budgets need a paid plan | A budget for every category, free |
+| 📢 | Ads in the free version | No ads |
+| ☁️ | Records synced through their servers | Records stay on your phone |
+| 🔍 | Closed code | Open code that anyone can check |
 
-**Moving from LifeSync?** Export a JSON backup there, then choose *Have a backup? Restore it* on SpendJar's first screen.
+And **Udhaar** is built in: money you lent or borrowed is kept apart from your spending, with a balance for each person.
 
-## Features
+Need bank sync or wallets shared with family? SpendJar doesn't do that, so another app will suit you better.
 
-- **Expense journal** – amount, title, category, date (optional time), payment method, notes, and a recurring flag.
-- **Search, filter and sort** – free-text search over title, category and notes; filter by period, category, payment method and amount range; sort by newest, oldest, highest or lowest amount.
-- **Analytics** – totals for a chosen range, daily trend, category breakdown, weekday pattern, monthly totals, period-over-period comparison and per-category trends.
-- **History** – month-by-month calendar view of past spending.
-- **Categories** – nine defaults (Food, Transport, Shopping, Bills, Entertainment, Health, Education, Travel, Other); add, edit or delete your own with a custom icon and colour.
-- **Budgets** – a monthly limit per category, with progress on Home and an alert at 80% and when you go over.
-- **Udhaar** – who owes you and whom you owe, with a balance per person. Not counted as spending.
-- **Daily reminders** – OS-scheduled local notifications (fire while the app is closed) on the weekdays and time you choose, with a selectable message. Tapping one opens *Add expense*. Permission is requested only when you turn reminders on.
-- **Export / import** – save to the phone or share, as CSV (for spreadsheets) or JSON (full backup); restore from a JSON backup.
-- **In-app updates (Android)** – checks this repo's releases on launch and once a day in the background, notifies about a new version, then downloads, verifies and installs it from inside the app.
-- **Currencies** – PKR (default), USD, GBP, EUR, AED, SAR, INR.
-- **Themes** – system, light or dark (dark by default), in a black, white and green default, seven Material 3 colour themes, or *Wallpaper*, which follows the phone's own colours (Android 12+).
+## ⚡ Add an expense in seconds
 
-## Privacy
+<p align="center"><img src="docs/images/add-expense.webp" width="280" alt="Adding an expense: tap plus, type the amount, pick a category, save"></p>
 
-There is no account, no server and no tracking. Expenses are stored only on your phone. Data leaves it only when you export it, or when you pick a folder for automatic backup. The app goes online only to check this page for updates and to download one you chose.
+Tap **+**, type the amount, pick a category, save. The home-screen widget has a **+** too.
 
-## Build from source
+## 📊 See where it goes
 
-You need [Flutter](https://docs.flutter.dev/get-started/install) 3.50.4 and the Android SDK.
+<p align="center"><img src="docs/images/insights.webp" alt="Analytics, category breakdown, monthly trend and calendar"></p>
+
+Daily trends, categories, weekdays, month against month, and a calendar of every day.
+
+## 🤝 Udhaar and budgets
+
+<p align="center"><img src="docs/images/udhaar.webp" alt="Udhaar list, one person's balance, and monthly budgets"></p>
+
+*Udhaar* is Urdu for money lent or borrowed. Note what you gave or got, and settle up when it's paid back. Budgets warn you at 80% and when you go over.
+
+## 🎨 Your colours
+
+<p align="center"><img src="docs/images/themes.webp" alt="Ocean, Violet, Forest, Sunset and Rose themes"></p>
+
+Black, white and green by default, plus seven Material themes in light and dark. On Android 12 and later it can also follow your wallpaper.
+
+## 🧰 Also inside
+
+- 🔔 Daily reminder at the time and on the days you choose
+- 🔎 Search and filters
+- 💾 Automatic backup to a folder you pick, and restore
+- 📤 Export to CSV or JSON
+- 💱 PKR, USD, GBP, EUR, AED, SAR and INR
+- 🔄 Updates inside the app
+
+## 📲 Install
+
+1. Download the APK from the [latest release](https://github.com/saad-rafeque/spendjar/releases/latest).
+2. Open it, and let your browser install apps if Android asks.
+
+Coming from LifeSync? Export a JSON backup there and restore it on SpendJar's first screen.
+
+## 🔒 Privacy and security
+
+- No ads, no trackers, no server of ours.
+- The app goes online only to check GitHub for updates and download one you chose.
+- Every update is checked before it installs: its size, its SHA-256, and that it is signed with our key.
+- If Android's own Google backup is on, your phone may include the app's data in it.
+
+To check a download or report a problem privately, see [SECURITY.md](SECURITY.md).
+
+## 🛠️ For developers
 
 ```bash
-git clone https://github.com/saad-rafeque/spendjar.git
-cd spendjar
+git clone https://github.com/saad-rafeque/spendjar.git && cd spendjar
 flutter pub get
 flutter test
 flutter run
 ```
 
-Project structure, design notes, the backup format and the release steps are in [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md). Changes are listed in [CHANGELOG.md](CHANGELOG.md).
+Built with Flutter 3.50.4. More in the [development guide](docs/DEVELOPMENT.md) and the [changelog](CHANGELOG.md).
 
-Found a bug or have an idea? [Open an issue](https://github.com/saad-rafeque/spendjar/issues).
+## 💚 Credits
 
-## Credits and license
+Made by [Saad](https://github.com/saad-rafeque), with [Abdul Wahab](https://github.com/Abdulwahab30) as collaborator. Based on Abdul Wahab's [LifeSync 2.0](https://github.com/Abdulwahab30/LifeSync-2.0).
 
-- [Saad](https://github.com/saad-rafeque)
-- [Abdul Wahab](https://github.com/Abdulwahab30), collaborator and author of [LifeSync 2.0](https://github.com/Abdulwahab30/LifeSync-2.0), which this app is based on
-
-[MIT License](LICENSE). See also [NOTICE.md](NOTICE.md) and [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
+[MIT License](LICENSE) · [Third-party licenses](THIRD_PARTY_LICENSES.md) · All names and amounts in the pictures are made up.

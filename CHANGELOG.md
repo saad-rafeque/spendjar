@@ -2,7 +2,7 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
-## 1.0.0
+## 1.0.0 (31 December 2026)
 
 The first release of SpendJar, based on LifeSync 2.0.
 
