@@ -75,6 +75,8 @@ Coming from LifeSync? Export a JSON backup there and restore it on SpendJar's fi
 - Every update is checked before it installs: its size, its SHA-256, and that it is signed with our key.
 - If Android's own Google backup is on, your phone may include the app's data in it.
 
+Full [privacy policy](https://saad-rafeque.github.io/spendjar/privacy.html).
+
 To check a download or report a problem privately, see [SECURITY.md](SECURITY.md).
 
 ## 🛠️ For developers
