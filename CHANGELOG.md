@@ -1,6 +1,6 @@
 # Changelog
 
-Versions follow [Semantic Versioning](https://semver.org).
+Version numbers go major.minor.patch.
 
 ## 1.0.0 (31 December 2026)
 

@@ -1,11 +1,6 @@
 <p align="center"><img src="docs/images/banner.webp" alt="SpendJar: know where your money goes, and who owes you. No account, no ads, no subscription."></p>
 
-<p align="center">
-<a href="https://github.com/saad-rafeque/spendjar/releases/latest"><img src="https://img.shields.io/github/v/release/saad-rafeque/spendjar?label=release&color=1C7D61" alt="Latest release"></a>
-<a href="https://github.com/saad-rafeque/spendjar/actions/workflows/ci.yml"><img src="https://github.com/saad-rafeque/spendjar/actions/workflows/ci.yml/badge.svg" alt="Tests"></a>
-<img src="https://img.shields.io/badge/Android-app-1C7D61?logo=android&logoColor=white" alt="Android app">
-<a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-1C7D61" alt="MIT License"></a>
-</p>
+<p align="center"><a href="https://github.com/saad-rafeque/spendjar/actions/workflows/ci.yml"><img src="https://github.com/saad-rafeque/spendjar/actions/workflows/ci.yml/badge.svg" alt="Tests"></a></p>
 
 <h3 align="center"><a href="https://github.com/saad-rafeque/spendjar/releases/latest">⬇️ Download for Android</a></h3>
 
