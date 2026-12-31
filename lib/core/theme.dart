@@ -533,12 +533,16 @@ class Panel extends StatelessWidget {
     );
   }
 
+  /// Blurring makes the phone draw the whole page a second time, in every
+  /// frame. Only the Glass theme, which is about that look, pays for it.
+  static bool _blurs(Palette p) => p.glass && p.scene == null;
+
   Widget _glass(Palette p) {
     final corners = borderRadius ?? BorderRadius.circular(radius + 6);
     final pane = CustomPaint(
       foregroundPainter: _GlassEdge(p.glass ? p.cardBorder : p.text.withValues(alpha: p.dark ? 0.26 : 0.14), corners),
       child: Material(
-        color: p.scene != null && strong ? p.sheet.withValues(alpha: 0.95) : seeThrough ? p.sheet.withValues(alpha: 0.74) : (strong ? p.sheet : p.card),
+        color: seeThrough ? p.sheet.withValues(alpha: _blurs(p) ? 0.74 : 0.95) : (strong ? p.sheet : p.card),
         borderRadius: corners,
         clipBehavior: Clip.antiAlias,
         child: Padding(padding: padding, child: child),
@@ -546,8 +550,7 @@ class Panel extends StatelessWidget {
     );
     // Cards lie on the smooth page background, where a blur would cost time
     // and change nothing.
-    // Over a scene it would run again with every step of the scene.
-    if (!strong || p.scene != null) return pane;
+    if (!strong || !_blurs(p)) return pane;
     return ClipRRect(borderRadius: corners, child: BackdropFilter(filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24), child: pane));
   }
 }

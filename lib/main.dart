@@ -14,6 +14,8 @@ import 'ui/shell.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Room for the pictures of one theme; Flutter would keep up to 100 MB.
+  PaintingBinding.instance.imageCache.maximumSizeBytes = 16 << 20;
   LicenseRegistry.addLicense(() async* {
     yield LicenseEntryWithLineBreaks([appName], await rootBundle.loadString('LICENSE'));
     yield LicenseEntryWithLineBreaks(['Inter'], await rootBundle.loadString('assets/fonts/OFL.txt'));

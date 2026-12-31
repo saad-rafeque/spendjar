@@ -17,6 +17,8 @@ Version numbers go major.minor.patch.
 
 - Charts draw themselves when they come into view: lines run from left to right with a lit end, bars rise and glow, the category ring turns open. A finger moving over a chart feels each point.
 
+- Lighter on the phone: only the Glass theme still blurs what is behind the bottom bar, and fewer pictures stay in memory.
+
 ### Fixed
 
 - The message after deleting something appears just above the bottom bar, not in the middle of the page.
