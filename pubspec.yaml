@@ -73,6 +73,7 @@ flutter:
   assets:
     - assets/fonts/OFL.txt
     - LICENSE
+    - assets/scenes/
   fonts:
     - family: Inter
       fonts:

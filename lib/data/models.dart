@@ -383,6 +383,10 @@ enum AppThemeMode { system, light, dark }
 /// the phone (Android 12+).
 enum ColorTheme {
   graphite('Graphite', 0xFF14181A),
+  magma('Magma', null),
+  eclipse('Eclipse', null),
+  aurora('Aurora', null),
+  frost('Frost', null),
   glass('Glass', null),
   wallpaper('Wallpaper', null),
   ocean('Ocean', 0xFF1B6EC2),
