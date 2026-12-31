@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
 import '../core/theme.dart';
@@ -24,12 +26,39 @@ class SceneView extends StatefulWidget {
   const SceneView({super.key, required this.palette});
   final Palette palette;
 
+  /// How long the scene keeps moving after the last touch.
+  static const restAfter = Duration(seconds: 20);
+
   @override
   State<SceneView> createState() => _SceneViewState();
 }
 
 class _SceneViewState extends State<SceneView> with SingleTickerProviderStateMixin {
+  // Moved on by [_timer], not by the screen: at 120 frames a second these slow
+  // movements look no better and kept half a processor core busy.
   late final _c = AnimationController(vsync: this, duration: const Duration(seconds: 48));
+  late final _life = AppLifecycleListener(onStateChange: (_) {
+    _idle = Duration.zero;
+    _run();
+  });
+  Timer? _timer;
+
+  /// Time shown since the last touch.
+  Duration _idle = Duration.zero;
+
+  static const _step = Duration(milliseconds: 42);
+
+  @override
+  void initState() {
+    super.initState();
+    _life;
+    GestureBinding.instance.pointerRouter.addGlobalRoute(_onTouch);
+  }
+
+  void _onTouch(PointerEvent event) {
+    _idle = Duration.zero;
+    if (_timer == null) _run();
+  }
 
   @override
   void didChangeDependencies() {
@@ -43,16 +72,37 @@ class _SceneViewState extends State<SceneView> with SingleTickerProviderStateMix
     _run();
   }
 
+  /// Starts or stops the scene. It rests when nobody has touched the screen for
+  /// a while, when another page covers it and when the app is not in front.
   void _run() {
-    if (stillMotion(context) || !widget.palette.moving) {
-      _c.stop();
-    } else if (!_c.isAnimating) {
-      _c.repeat();
-    }
+    if (!mounted) return;
+    final front = WidgetsBinding.instance.lifecycleState;
+    final go = widget.palette.moving && !stillMotion(context) && TickerMode.valuesOf(context).enabled && (front == null || front == AppLifecycleState.resumed);
+    if (!go) return _stop();
+    if (_timer == null && _idle <= SceneView.restAfter) _next();
+  }
+
+  void _next() {
+    // A falling star is quick, so it gets every frame, and is never left hanging.
+    final falling = _starFall(_c.value) != null, step = falling ? const Duration(milliseconds: 8) : _step;
+    _timer = Timer(step, () {
+      _idle += step;
+      if (_idle > SceneView.restAfter && !falling) return _stop();
+      _c.value = (_c.value + step.inMilliseconds / _c.duration!.inMilliseconds) % 1;
+      _next();
+    });
+  }
+
+  void _stop() {
+    _timer?.cancel();
+    _timer = null;
   }
 
   @override
   void dispose() {
+    _stop();
+    _life.dispose();
+    GestureBinding.instance.pointerRouter.removeGlobalRoute(_onTouch);
     _c.dispose();
     super.dispose();
   }
@@ -117,6 +167,12 @@ class _SceneViewState extends State<SceneView> with SingleTickerProviderStateMix
   }
 }
 
+/// How far a falling star is, 0..1, and which one; null between two of them.
+(double, int)? _starFall(double time) {
+  final beat = time * 3, t = (beat - beat.floor()) * 18;
+  return t > 1 ? null : (t, beat.floor() % 3);
+}
+
 /// Twinkling stars and, every sixteen seconds, a falling one.
 class _Sky extends CustomPainter {
   _Sky(this.time, this.color) : super(repaint: time);
@@ -136,9 +192,10 @@ class _Sky extends CustomPainter {
       canvas.drawCircle(c, 2.6, Paint()..color = color.withValues(alpha: b * 0.16));
       canvas.drawCircle(c, 0.9, Paint()..color = Colors.white.withValues(alpha: b * 0.9));
     }
-    final beat = time.value * 3, t = (beat - beat.floor()) * 18;
-    if (t > 1) return;
-    final from = Offset(size.width * [0.62, 0.95, 0.5][beat.floor() % 3], size.height * [0.05, 0.22, 0.12][beat.floor() % 3]);
+    final fall = _starFall(time.value);
+    if (fall == null) return;
+    final (t, which) = fall;
+    final from = Offset(size.width * [0.62, 0.95, 0.5][which], size.height * [0.05, 0.22, 0.12][which]);
     final head = from + const Offset(-190, 120) * Curves.easeOut.transform(t), tail = head + const Offset(62, -39) * (1 - t * 0.5);
     canvas.drawLine(
       head,
