@@ -58,7 +58,7 @@ jobs:
 
       - run: flutter test
 
-      - run: flutter build apk --release
+      - run: flutter build apk --release --target-platform android-arm,android-arm64
 
       - name: Publish release
         run: |

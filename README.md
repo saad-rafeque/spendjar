@@ -48,7 +48,7 @@ Daily trends, categories, weekdays, month against month, and a calendar of every
 
 <p align="center"><img src="docs/images/themes.webp" alt="Glass in light and dark, and the Violet, Forest and Sunset themes"></p>
 
-Black, white and green by default, plus a see-through glass theme and seven Material themes, all in light and dark. On Android 12 and later it can also follow your wallpaper.
+Black, white and green by default, plus a see-through glass theme and seven Material themes, all in light and dark. Four strong dark themes (Magma, Eclipse, Aurora, Frost) have slowly moving artwork behind them. Pick your own accent colour, and give the widgets their own theme. On Android 12 and later it can also follow your wallpaper.
 
 ## 🧰 Also inside
 
