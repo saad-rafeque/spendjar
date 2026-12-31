@@ -197,7 +197,7 @@ class Palette extends ThemeExtension<Palette> {
     bg: Color(0xFFEFF3FB),
     glow: [Color(0xFFBFD7FF), Color(0xFFE3CCFF), Color(0xFFFFD6DC)],
     card: Color(0x8CFFFFFF),
-    sheet: Color(0xCCF9FAFE),
+    sheet: Color(0xEBF9FAFE),
     cardBorder: Color(0xCCFFFFFF),
     hairline: Color(0x1F10131C),
     field: Color(0x80FFFFFF),
@@ -373,10 +373,12 @@ ThemeData buildTheme(Palette p) {
       ),
     ),
     switchTheme: SwitchThemeData(
-      thumbColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? p.onAccent : null),
-      trackColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? p.accent : null),
-      trackOutlineColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? p.accent : p.hairline),
+      thumbColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? p.onAccent : p.textMuted),
+      trackColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? p.accent : p.field),
+      trackOutlineColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? p.accent : p.textFaint),
     ),
+    // Above the finger, off the content the button acts on.
+    tooltipTheme: const TooltipThemeData(preferBelow: false),
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
       backgroundColor: p.toast,
@@ -443,7 +445,7 @@ class Panel extends StatelessWidget {
     final pane = CustomPaint(
       foregroundPainter: _GlassEdge(p.glass ? p.cardBorder : p.text.withValues(alpha: p.dark ? 0.26 : 0.14), corners),
       child: Material(
-        color: !p.glass ? p.sheet.withValues(alpha: 0.74) : (strong ? p.sheet : p.card),
+        color: seeThrough ? p.sheet.withValues(alpha: 0.74) : (strong ? p.sheet : p.card),
         borderRadius: corners,
         clipBehavior: Clip.antiAlias,
         child: Padding(padding: padding, child: child),

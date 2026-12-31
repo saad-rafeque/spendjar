@@ -90,7 +90,11 @@ class WaterInk extends InteractiveInkFeature {
   }
 
   static RRect _pane(Rect box) {
-    final inset = box.width > 120 ? 8.0 : 0.0;
+    // A row across the page. Anything narrower lies in a card, whose own
+    // corners shape the light.
+    final view = WidgetsBinding.instance.platformDispatcher.views.first;
+    if (box.width < view.physicalSize.width / view.devicePixelRatio - 1) return RRect.fromRectXY(box, 0, 0);
+    const inset = 8.0;
     return RRect.fromRectAndRadius(Rect.fromLTRB(box.left + inset, box.top + 2, box.right - inset, box.bottom - 2), const Radius.circular(16));
   }
 }

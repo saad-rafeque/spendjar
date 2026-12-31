@@ -107,8 +107,15 @@ class _RepeatEditorState extends State<_RepeatEditor> {
   }
 
   Future<void> _stop() async {
-    await AppScope.read(context).stopRepeat(widget.repeat.id);
-    if (mounted) Navigator.pop(context);
+    final app = AppScope.read(context), messenger = ScaffoldMessenger.of(context);
+    final now = app.repeats.where((r) => r.id == widget.repeat.id).firstOrNull ?? widget.repeat;
+    Navigator.pop(context);
+    await app.stopRepeat(now.id);
+    messenger.showSnackBar(SnackBar(
+      content: Text('${now.title} no longer repeats'),
+      persist: false,
+      action: SnackBarAction(label: 'Undo', onPressed: () => app.saveRepeat(now)),
+    ));
   }
 
   @override

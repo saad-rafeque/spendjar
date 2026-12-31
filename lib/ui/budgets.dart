@@ -175,7 +175,7 @@ class BudgetsScreen extends StatelessWidget {
     ];
     String noLimit(int spent) => total == null || spent == 0
         ? 'No limit · ${fmt.money(spent)} spent'
-        : '${fmt.money(spent)} spent · ${_pct(spent / total.limit)} of total';
+        : '${fmt.money(spent)} spent · ${_pct(spent / total.limit)} of total budget';
     return Backdrop(
       child: Scaffold(
         backgroundColor: Colors.transparent,

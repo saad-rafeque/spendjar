@@ -92,6 +92,6 @@ Built with Flutter 3.50.4. More in the [development guide](docs/DEVELOPMENT.md) 
 
 ## 💚 Credits
 
-Made by [Saad](https://github.com/saad-rafeque), with [Abdul Wahab](https://github.com/Abdulwahab30) as collaborator. Based on Abdul Wahab's [LifeSync 2.0](https://github.com/Abdulwahab30/LifeSync-2.0).
+Made by [Abdul Wahab](https://github.com/Abdulwahab30), with [Saad](https://github.com/saad-rafeque) as collaborator. Based on Abdul Wahab's [LifeSync 2.0](https://github.com/Abdulwahab30/LifeSync-2.0).
 
 [MIT License](LICENSE) · [Third-party licenses](THIRD_PARTY_LICENSES.md) · All names and amounts in the pictures are made up.
