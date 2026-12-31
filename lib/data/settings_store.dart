@@ -23,6 +23,20 @@ class SettingsStore {
   Future<void> setLastBackupFile(String? name) =>
       name == null ? _prefs.remove('lastBackupFile') : _prefs.setString('lastBackupFile', name);
 
+  /// Where others send the user money. Kept here and not in the database, so it
+  /// never reaches an export, a backup file or Google Drive.
+  PayAccount get payAccount => PayAccount(
+        name: _prefs.getString('payName') ?? '',
+        bank: _prefs.getString('payBank') ?? '',
+        number: _prefs.getString('payNumber') ?? '',
+      );
+
+  Future<void> setPayAccount(PayAccount a) async {
+    for (final (key, value) in [('payName', a.name), ('payBank', a.bank), ('payNumber', a.number)]) {
+      value.isEmpty ? await _prefs.remove(key) : await _prefs.setString(key, value);
+    }
+  }
+
   /// Newest release the user has already been shown on launch.
   String? get seenUpdate => _prefs.getString('seenUpdate');
   Future<void> setSeenUpdate(String version) => _prefs.setString('seenUpdate', version);
@@ -70,7 +84,22 @@ class SettingsStore {
       reminderDays: days == null ? d.reminderDays : days.map(int.parse).toSet(),
       reminderMessage: _prefs.getString('reminderMessage') ?? d.reminderMessage,
       appLock: _prefs.getBool('appLock') ?? d.appLock,
+      accent: _prefs.getInt('accent'),
+      cardFill: _prefs.getDouble('cardFill'),
+      movingScene: _prefs.getBool('movingScene') ?? d.movingScene,
+      homeCards: _cards('homeCards', complete: true),
+      hiddenCards: _cards('hiddenCards').toSet(),
+      widgetTheme: ColorTheme.values.where((c) => c.name == _prefs.getString('widgetTheme')).firstOrNull,
+      widgetFill: _prefs.getDouble('widgetFill') ?? d.widgetFill,
     );
+  }
+
+  /// Saved cards. With [complete], cards a newer version added come last.
+  List<HomeCard> _cards(String key, {bool complete = false}) {
+    final saved = [
+      for (final n in _prefs.getStringList(key) ?? const <String>[]) ...HomeCard.values.where((c) => c.name == n),
+    ];
+    return [...saved, if (complete) ...HomeCard.values.where((c) => !saved.contains(c))];
   }
 
   Future<void> save(Settings s) async {
@@ -84,5 +113,15 @@ class SettingsStore {
     await _prefs.setStringList('reminderDays', s.reminderDays.map((d) => '$d').toList());
     await _prefs.setString('reminderMessage', s.reminderMessage);
     await _prefs.setBool('appLock', s.appLock);
+    await _setOrRemove('accent', s.accent, _prefs.setInt);
+    await _setOrRemove('cardFill', s.cardFill, _prefs.setDouble);
+    await _prefs.setBool('movingScene', s.movingScene);
+    await _prefs.setStringList('homeCards', [for (final c in s.homeCards) c.name]);
+    await _prefs.setStringList('hiddenCards', [for (final c in s.hiddenCards) c.name]);
+    await _setOrRemove('widgetTheme', s.widgetTheme?.name, _prefs.setString);
+    await _prefs.setDouble('widgetFill', s.widgetFill);
   }
+
+  Future<void> _setOrRemove<T>(String key, T? value, Future<void> Function(String, T) set) =>
+      value == null ? _prefs.remove(key) : set(key, value);
 }

@@ -380,9 +380,13 @@ enum AppThemeMode { system, light, dark }
 
 /// Colour themes. [graphite] and [glass] are drawn by hand; the others are
 /// Material 3 schemes generated from [seed]. [wallpaper] takes its seed from
-/// the phone (Android 12+).
+/// the phone (Android 12+). [magma] to [frost] are moving scenes and always dark.
 enum ColorTheme {
   graphite('Graphite', 0xFF14181A),
+  magma('Magma', null),
+  eclipse('Eclipse', null),
+  aurora('Aurora', null),
+  frost('Frost', null),
   glass('Glass', null),
   wallpaper('Wallpaper', null),
   ocean('Ocean', 0xFF1B6EC2),
@@ -398,11 +402,39 @@ enum ColorTheme {
   final int? seed;
 }
 
+/// The cards of the Home screen, in their first order.
+enum HomeCard {
+  daily('Daily spending'),
+  budgets('Budgets'),
+  udhaar('Udhaar'),
+  insights('This month'),
+  recent('Recent expenses');
+
+  const HomeCard(this.label);
+  final String label;
+}
+
+/// Accent colours to choose from. Each is adjusted to stay readable.
+const accentColors = <int>[0xFFFF5A36, 0xFFFF9F1C, 0xFFFFD23F, 0xFF3DDC84, 0xFF19D3DA, 0xFF3E8BFF, 0xFF8F6BFF, 0xFFFF4FA3, 0xFFFF3B5C];
+
 const reminderMessages = <String>[
   "Have you recorded today's expenses?",
   'A minute to log today’s spending?',
   'Close the day: add any expenses you missed.',
 ];
+
+/// The user's own account, for people who owe them money.
+class PayAccount {
+  const PayAccount({this.name = '', this.bank = '', this.number = ''});
+  final String name;
+
+  /// Bank or wallet, such as Meezan Bank or Easypaisa.
+  final String bank;
+  final String number;
+
+  /// Without a number nobody can pay into it.
+  bool get usable => number.isNotEmpty;
+}
 
 class Settings {
   const Settings({
@@ -416,6 +448,13 @@ class Settings {
     this.reminderDays = const {1, 2, 3, 4, 5, 6, 7},
     this.reminderMessage = "Have you recorded today's expenses?",
     this.appLock = false,
+    this.accent,
+    this.cardFill,
+    this.movingScene = true,
+    this.homeCards = HomeCard.values,
+    this.hiddenCards = const {},
+    this.widgetTheme,
+    this.widgetFill = 0.5,
   });
 
   final bool onboarded;
@@ -433,6 +472,25 @@ class Settings {
   /// Ask for a fingerprint, face or the phone's PIN before showing anything.
   final bool appLock;
 
+  /// The user's own accent colour, or null for the theme's.
+  final int? accent;
+
+  /// How solid cards are over a scene or glass theme, 0..1. Null: as designed.
+  final double? cardFill;
+
+  /// Lets the scene themes move.
+  final bool movingScene;
+
+  /// The cards of Home, top to bottom, and the ones left out.
+  final List<HomeCard> homeCards;
+  final Set<HomeCard> hiddenCards;
+
+  /// Look of the home-screen widgets; null follows the app.
+  final ColorTheme? widgetTheme;
+
+  /// How solid the widgets are, 0..1. At 0 the wallpaper shows through.
+  final double widgetFill;
+
   Currency get currency => currencyFor(currencyCode);
 
   Settings copyWith({
@@ -446,6 +504,13 @@ class Settings {
     Set<int>? reminderDays,
     String? reminderMessage,
     bool? appLock,
+    int? Function()? accent,
+    double? cardFill,
+    bool? movingScene,
+    List<HomeCard>? homeCards,
+    Set<HomeCard>? hiddenCards,
+    ColorTheme? Function()? widgetTheme,
+    double? widgetFill,
   }) =>
       Settings(
         onboarded: onboarded ?? this.onboarded,
@@ -458,5 +523,12 @@ class Settings {
         reminderDays: reminderDays ?? this.reminderDays,
         reminderMessage: reminderMessage ?? this.reminderMessage,
         appLock: appLock ?? this.appLock,
+        accent: accent == null ? this.accent : accent(),
+        cardFill: cardFill ?? this.cardFill,
+        movingScene: movingScene ?? this.movingScene,
+        homeCards: homeCards ?? this.homeCards,
+        hiddenCards: hiddenCards ?? this.hiddenCards,
+        widgetTheme: widgetTheme == null ? this.widgetTheme : widgetTheme(),
+        widgetFill: widgetFill ?? this.widgetFill,
       );
 }

@@ -31,9 +31,9 @@ class _HistoryScreenState extends State<HistoryScreen> {
   @override
   Widget build(BuildContext context) {
     return CustomScrollView(slivers: [
-      const SliverToBoxAdapter(child: TabHeader('History')),
-        const SliverToBoxAdapter(child: SizedBox(height: 18)),
-      SliverToBoxAdapter(
+      const SliverPart(child: TabHeader('History')),
+        const SliverPart(child: SizedBox(height: 18)),
+      SliverPart(
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: gutter),
           child: Segmented(
@@ -44,7 +44,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
           ),
         ),
       ),
-      if (_view == _HistoryView.months) const _MonthList() else const SliverToBoxAdapter(child: _Calendar()),
+      if (_view == _HistoryView.months) const _MonthList() else const SliverPart(child: _Calendar()),
       const SliverNavClearance(),
     ]);
   }
@@ -285,7 +285,7 @@ class MonthScreen extends StatelessWidget {
           ],
         ),
         body: CustomScrollView(slivers: [
-          SliverToBoxAdapter(
+          SliverPart(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(gutter, 8, gutter, 0),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -305,12 +305,12 @@ class MonthScreen extends StatelessWidget {
             ),
           ),
           if (items.isEmpty)
-            const SliverToBoxAdapter(
+            const SliverPart(
               child: EmptyState(title: 'No expenses this month', body: 'Expenses dated in this month will appear here.'),
             )
           else ...[
-            const SliverToBoxAdapter(child: SectionLabel('Daily spending')),
-            SliverToBoxAdapter(
+            const SliverPart(child: SectionLabel('Daily spending')),
+            SliverPart(
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: gutter - 4),
                 child: Bars(
@@ -323,24 +323,24 @@ class MonthScreen extends StatelessWidget {
               ),
             ),
             if (s.highestDay != null)
-              SliverToBoxAdapter(
+              SliverPart(
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(gutter, 10, gutter, 0),
                   child: Text('Highest: ${fmt.dayLong(s.highestDay!.day)}, ${fmt.money(s.highestDay!.total)}',
                       style: context.text.labelMedium),
                 ),
               ),
-            const SliverToBoxAdapter(child: SectionLabel('Categories')),
-            SliverToBoxAdapter(
+            const SliverPart(child: SectionLabel('Categories')),
+            SliverPart(
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: gutter),
                 child: CategoryBreakdown(totals: categoryTotals(items), categoryOf: app.category),
               ),
             ),
-            const SliverToBoxAdapter(child: SectionLabel('All expenses', padding: EdgeInsets.fromLTRB(gutter, 32, gutter, 0))),
+            const SliverPart(child: SectionLabel('All expenses', padding: EdgeInsets.fromLTRB(gutter, 32, gutter, 0))),
             ...groupedExpenseSlivers(context, items),
           ],
-          const SliverToBoxAdapter(child: SizedBox(height: 48)),
+          const SliverPart(child: SizedBox(height: 48)),
         ]),
       ),
     );

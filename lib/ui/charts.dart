@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show HapticFeedback;
 
 import '../core/format.dart';
 import '../core/theme.dart';
@@ -22,6 +23,14 @@ double niceMax(double v, {int lines = 3}) {
 }
 
 Duration _anim(BuildContext c) => MediaQuery.disableAnimationsOf(c) ? Duration.zero : const Duration(milliseconds: 380);
+
+int? _ticked;
+
+/// A light tap in the hand for each new point the finger passes.
+void _tick(int? index) {
+  if (index != null && index != _ticked) HapticFeedback.selectionClick();
+  _ticked = index;
+}
 
 Color _tipBg(Palette p) => p.toast;
 const _tipTitle = TextStyle(fontFamily: 'Inter', fontSize: 12, color: Color(0xFFB9BDB1), fontWeight: FontWeight.w500);
@@ -107,7 +116,7 @@ class Bars extends StatelessWidget {
       label: 'Bar chart. ${[for (var i = 0; i < values.length; i++) if (values[i] > 0) '${tipTitles[i]}: ${fmt.money(values[i])}'].join('; ')}',
       child: SizedBox(
         height: height,
-        child: Entrance(duration: const Duration(milliseconds: 700), builder: (context, t, _) => BarChart(
+        child: Reveal(duration: const Duration(milliseconds: 700), builder: (context, t) => BarChart(
           duration: t < 1 ? Duration.zero : _anim(context),
           BarChartData(
             maxY: maxY,
@@ -116,6 +125,7 @@ class Bars extends StatelessWidget {
             borderData: FlBorderData(show: false),
             titlesData: _titles(context, bottom: axisLabels, interval: interval, right: axis),
             barTouchData: BarTouchData(
+              touchCallback: (_, r) => _tick(r?.spot?.touchedBarGroupIndex),
               touchTooltipData: BarTouchTooltipData(
                 getTooltipColor: (_) => _tipBg(p),
                 tooltipBorderRadius: BorderRadius.circular(10),
@@ -135,11 +145,16 @@ class Bars extends StatelessWidget {
                   BarChartRodData(
                     toY: values[i] / 100 * waveAt(t, i, values.length),
                     width: barW,
-                    color: futureFrom != null && i >= futureFrom!
-                        ? p.chartMuted
-                        : highlight != null && i != highlight
-                            ? p.chart.withValues(alpha: 0.4)
-                            : p.chart,
+                    // Lit from the top; the bar that matters burns at full strength.
+                    gradient: LinearGradient(
+                      begin: Alignment.bottomCenter,
+                      end: Alignment.topCenter,
+                      colors: futureFrom != null && i >= futureFrom!
+                          ? [p.chartMuted, p.chartMuted]
+                          : highlight != null && i != highlight
+                              ? [p.chart.withValues(alpha: 0.3), p.chart.withValues(alpha: 0.75)]
+                              : [p.chart, p.chart2],
+                    ),
                     borderRadius: BorderRadius.vertical(top: Radius.circular(math.min(4, barW / 2))),
                   ),
                 ]),
@@ -149,6 +164,15 @@ class Bars extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The first [t] of a line: it is drawn from left to right, not raised as a whole.
+List<FlSpot> _drawn(List<int> values, double t) {
+  final end = (values.length - 1) * t.clamp(0.0, 1.0), whole = end.floor();
+  return [
+    for (var i = 0; i <= whole; i++) FlSpot(i.toDouble(), values[i] / 100),
+    if (end > whole) FlSpot(end, ui.lerpDouble(values[whole], values[whole + 1], end - whole)! / 100),
+  ];
 }
 
 class LineSeries {
@@ -177,7 +201,7 @@ class Lines extends StatelessWidget {
       label: 'Line chart of ${series.map((s) => s.name).join(', ')} over ${tipTitles.first} to ${tipTitles.last}.',
       child: SizedBox(
         height: height,
-        child: Entrance(duration: const Duration(milliseconds: 900), curve: flow, builder: (context, t, _) => LineChart(
+        child: Reveal(duration: const Duration(milliseconds: 1500), curve: Curves.easeInOutCubic, builder: (context, t) => LineChart(
           duration: t < 1 ? Duration.zero : _anim(context),
           LineChartData(
             minY: 0,
@@ -188,6 +212,7 @@ class Lines extends StatelessWidget {
             borderData: FlBorderData(show: false),
             titlesData: _titles(context, bottom: axisLabels, interval: interval),
             lineTouchData: LineTouchData(
+              touchCallback: (_, r) => _tick(r?.lineBarSpots?.firstOrNull?.spotIndex),
               getTouchedSpotIndicator: (bar, idx) => [
                 for (final _ in idx)
                   TouchedSpotIndicatorData(
@@ -224,14 +249,22 @@ class Lines extends StatelessWidget {
             lineBarsData: [
               for (final s in series)
                 LineChartBarData(
-                  spots: [for (var i = 0; i < s.values.length; i++) FlSpot(i.toDouble(), s.values[i] / 100 * t)],
+                  spots: _drawn(s.values, t),
                   isCurved: true,
                   curveSmoothness: 0.22,
                   preventCurveOverShooting: true,
-                  color: s.color,
-                  barWidth: single ? 2.4 : 2,
+                  color: single ? null : s.color,
+                  gradient: single ? LinearGradient(colors: [s.color, p.chart2]) : null,
+                  shadow: single && p.scene != null ? Shadow(color: s.color.withValues(alpha: 0.7), blurRadius: 10) : const Shadow(color: Colors.transparent),
+                  barWidth: single ? 2.6 : 2,
                   isStrokeCapRound: true,
-                  dotData: FlDotData(show: n <= 12, getDotPainter: (_, _, _, _) => FlDotCirclePainter(radius: 2.5, color: s.color, strokeWidth: 0)),
+                  dotData: FlDotData(
+                    checkToShowDot: (spot, bar) => n <= 12 || (single && spot == bar.spots.last),
+                    // The newest point leads the line while it is drawn, and stays lit.
+                    getDotPainter: (spot, _, bar, _) => single && spot == bar.spots.last
+                        ? FlDotCirclePainter(radius: 4, color: p.chart2, strokeWidth: 5, strokeColor: p.chart2.withValues(alpha: 0.25))
+                        : FlDotCirclePainter(radius: 2.5, color: s.color, strokeWidth: 0),
+                  ),
                   belowBarData: BarAreaData(
                     show: single,
                     gradient: LinearGradient(
@@ -411,10 +444,10 @@ class _CategoryBreakdownState extends State<CategoryBreakdown> {
       SizedBox(
         height: 200,
         child: Stack(alignment: Alignment.center, children: [
-          Entrance(duration: const Duration(milliseconds: 900), curve: flow, builder: (context, t, _) => PieChart(
+          Reveal(duration: const Duration(milliseconds: 1200), curve: flow, builder: (context, t) => PieChart(
             duration: t < 1 ? Duration.zero : _anim(context),
             PieChartData(
-              startDegreeOffset: -90,
+              startDegreeOffset: -90 - 120 * (1 - t),
               sectionsSpace: 2,
               centerSpaceRadius: 76,
               pieTouchData: PieTouchData(
@@ -430,9 +463,11 @@ class _CategoryBreakdownState extends State<CategoryBreakdown> {
                     value: c.total.toDouble(),
                     color: Color(widget.categoryOf(c.categoryId).color)
                         .withValues(alpha: touched == null || touched == c ? 1 : 0.35),
-                    radius: touched == c ? 16 : 12,
+                    radius: touched == c ? 22 : 15,
+                    cornerRadius: 5,
                     showTitle: false,
                   ),
+                if (t < 1) PieChartSectionData(value: sum * (1 / math.max(t, 0.02) - 1), color: Colors.transparent, radius: 15, showTitle: false),
               ],
             ),
           )),

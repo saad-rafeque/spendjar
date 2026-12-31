@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../core/brand.dart';
 import '../core/format.dart';
 import '../core/theme.dart';
+import '../data/models.dart' show HomeCard;
 import '../domain/analytics.dart';
 import '../state/app_state.dart';
 import 'budgets.dart';
@@ -40,7 +41,7 @@ class HomeScreen extends StatelessWidget {
     final todayIndex = now.day - 1;
 
     return CustomScrollView(slivers: [
-      SliverToBoxAdapter(
+      SliverPart(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(gutter, 16, gutter, 0),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -80,95 +81,105 @@ class HomeScreen extends StatelessWidget {
           ]),
         ),
       ),
-      if (s.count > 0)
-        SliverToBoxAdapter(
-          child: Rise(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(gutter, 28, gutter, 0),
-              child: Panel(
-                padding: const EdgeInsets.fromLTRB(18, 18, 18, 18),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('Daily spending', style: context.text.labelMedium),
-                  const SizedBox(height: 14),
-                  Bars(
-                    values: [for (final d in days) d.total],
-                    axisLabels: [for (final d in days) d.day.day == 1 || d.day.day % 7 == 1 ? '${d.day.day}' : ''],
-                    tipTitles: [for (final d in days) fmt.dayShort(d.day)],
-                    highlight: todayIndex,
-                    futureFrom: todayIndex + 1,
-                    height: 104,
-                    axis: false,
-                  ),
-                  const SizedBox(height: 14),
-                  const Divider(),
-                  const SizedBox(height: 14),
-                  StatRow([
-                    Stat('Average / day', fmt.money(s.avgPerDay.round())),
-                    Stat('Expenses', '${s.count}'),
-                    Stat(
-                      'Highest day',
-                      s.highestDay == null ? '–' : fmt.money(s.highestDay!.total),
-                      detail: s.highestDay == null ? null : fmt.dayShort(s.highestDay!.day),
+      for (final card in app.settings.homeCards)
+        if (!app.settings.hiddenCards.contains(card))
+          ...switch (card) {
+            HomeCard.daily => [
+            if (s.count > 0)
+              SliverPart(
+                child: Rise(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(gutter, 28, gutter, 0),
+                    child: Panel(
+                      padding: const EdgeInsets.fromLTRB(18, 18, 18, 18),
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text('Daily spending', style: context.text.labelMedium),
+                        const SizedBox(height: 14),
+                        Bars(
+                          values: [for (final d in days) d.total],
+                          axisLabels: [for (final d in days) d.day.day == 1 || d.day.day % 7 == 1 ? '${d.day.day}' : ''],
+                          tipTitles: [for (final d in days) fmt.dayShort(d.day)],
+                          highlight: todayIndex,
+                          futureFrom: todayIndex + 1,
+                          height: 104,
+                          axis: false,
+                        ),
+                        const SizedBox(height: 14),
+                        const Divider(),
+                        const SizedBox(height: 14),
+                        StatRow([
+                          Stat('Average / day', fmt.money(s.avgPerDay.round())),
+                          Stat('Expenses', '${s.count}'),
+                          Stat(
+                            'Highest day',
+                            s.highestDay == null ? '–' : fmt.money(s.highestDay!.total),
+                            detail: s.highestDay == null ? null : fmt.dayShort(s.highestDay!.day),
+                          ),
+                        ]),
+                      ]),
                     ),
-                  ]),
-                ]),
-              ),
-            ),
-          ),
-        ),
-      const SliverToBoxAdapter(child: HomeBudgets()),
-      const SliverToBoxAdapter(child: HomeUdhaar()),
-      if (insights.isNotEmpty) ...[
-        const SliverToBoxAdapter(child: SectionLabel('This month')),
-        SliverList.list(children: [
-          for (final line in insights.take(3))
-            Padding(
-              padding: const EdgeInsets.fromLTRB(gutter, 0, gutter, 12),
-              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Container(
-                  margin: const EdgeInsets.only(top: 9, right: 12),
-                  width: 10,
-                  height: 2,
-                  color: p.accentText,
+                  ),
                 ),
-                Expanded(child: Text(line, style: context.text.bodyMedium!.copyWith(color: p.textMuted))),
+              ),
+            ],
+            HomeCard.budgets => const [SliverPart(child: HomeBudgets())],
+            HomeCard.udhaar => const [SliverPart(child: HomeUdhaar())],
+            HomeCard.insights => [
+            if (insights.isNotEmpty) ...[
+              const SliverPart(child: SectionLabel('This month')),
+              SliverList.list(children: [
+                for (final line in insights.take(3))
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(gutter, 0, gutter, 12),
+                    child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Container(
+                        margin: const EdgeInsets.only(top: 9, right: 12),
+                        width: 10,
+                        height: 2,
+                        color: p.accentText,
+                      ),
+                      Expanded(child: Text(line, style: context.text.bodyMedium!.copyWith(color: p.textMuted))),
+                    ]),
+                  ),
               ]),
-            ),
-        ]),
-      ],
-      SliverToBoxAdapter(
-        child: SectionLabel(
-          'Recent',
-          trailing: recent.isEmpty ? null : TextButton(onPressed: onSeeAll, child: const Text('See all')),
-          padding: const EdgeInsets.fromLTRB(gutter, 24, gutter - 8, 2),
-        ),
-      ),
-      if (recent.isEmpty)
-        SliverToBoxAdapter(
-          child: EmptyState(
-            title: 'No expenses recorded yet.',
-            body: 'Start with your first expense and your spending history will appear here.',
-            action: 'Add expense',
-            onAction: () => openExpenseForm(context),
-          ),
-        )
-      else
-        SliverList.list(children: [
-          for (final (i, e) in recent.indexed) Rise(key: ValueKey(e.id), order: i, child: ExpenseRow(e, showDay: true)),
-        ]),
-      if (recent.isNotEmpty)
-        SliverToBoxAdapter(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(gutter - 8, 8, gutter, 0),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton(
-                onPressed: () => openMonth(context, monthOf(now)),
-                child: Text('${fmt.monthName(now)} report'),
+            ],
+            ],
+            HomeCard.recent => [
+            SliverPart(
+              child: SectionLabel(
+                'Recent',
+                trailing: recent.isEmpty ? null : TextButton(onPressed: onSeeAll, child: const Text('See all')),
+                padding: const EdgeInsets.fromLTRB(gutter, 24, gutter - 8, 2),
               ),
             ),
-          ),
-        ),
+            if (recent.isEmpty)
+              SliverPart(
+                child: EmptyState(
+                  title: 'No expenses recorded yet.',
+                  body: 'Start with your first expense and your spending history will appear here.',
+                  action: 'Add expense',
+                  onAction: () => openExpenseForm(context),
+                ),
+              )
+            else
+              SliverList.list(children: [
+                for (final (i, e) in recent.indexed) Rise(key: ValueKey(e.id), order: i, child: ExpenseRow(e, showDay: true)),
+              ]),
+            if (recent.isNotEmpty)
+              SliverPart(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(gutter - 8, 8, gutter, 0),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton(
+                      onPressed: () => openMonth(context, monthOf(now)),
+                      child: Text('${fmt.monthName(now)} report'),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          },
       const SliverNavClearance(),
     ]);
   }

@@ -5,7 +5,7 @@
 
     <string name="add_widget_name">Quick add and 7 days</string>
     <string name="total_widget_name">Spent this month</string>
-    <string name="total_widget_description">Your total for the month, big and simple.</string>
+    <string name="total_widget_description">Your total, today and the week in turn, over a chart of the last two weeks.</string>
     <string name="category_widget_name">Spending by category</string>
     <string name="category_widget_description">Where this month\'s money went.</string>
     <string name="budget_widget_name">Budget left</string>
@@ -15,14 +15,20 @@
         <item name="android:layout_height">wrap_content</item>
         <item name="android:ellipsize">end</item>
         <item name="android:maxLines">1</item>
-        <item name="android:textColor">#CDD3E2</item>
+        <item name="android:textColor">#DEDAE0</item>
         <item name="android:textSize">13sp</item>
+        <item name="android:shadowColor">#A6000000</item>
+        <item name="android:shadowDy">1</item>
+        <item name="android:shadowRadius">5</item>
     </style>
 
     <style name="WidgetGlassValue">
         <item name="android:maxLines">1</item>
         <item name="android:textColor">#F5F7FC</item>
         <item name="android:textStyle">bold</item>
+        <item name="android:shadowColor">#A6000000</item>
+        <item name="android:shadowDy">1</item>
+        <item name="android:shadowRadius">5</item>
     </style>
 
     <style name="WidgetStat">
@@ -35,8 +41,11 @@
     <style name="WidgetLabel">
         <item name="android:layout_width">wrap_content</item>
         <item name="android:layout_height">wrap_content</item>
-        <item name="android:textColor">#A2A9AB</item>
+        <item name="android:textColor">#DEDAE0</item>
         <item name="android:textSize">12sp</item>
+        <item name="android:shadowColor">#A6000000</item>
+        <item name="android:shadowDy">1</item>
+        <item name="android:shadowRadius">5</item>
     </style>
 
     <style name="WidgetValue">
@@ -46,6 +55,9 @@
         <item name="android:textColor">#F1F3F3</item>
         <item name="android:textSize">18sp</item>
         <item name="android:textStyle">bold</item>
+        <item name="android:shadowColor">#A6000000</item>
+        <item name="android:shadowDy">1</item>
+        <item name="android:shadowRadius">5</item>
     </style>
 
     <style name="WidgetRow">
@@ -58,5 +70,8 @@
         <item name="android:ellipsize">end</item>
         <item name="android:textColor">#F1F3F3</item>
         <item name="android:textSize">14sp</item>
+        <item name="android:shadowColor">#A6000000</item>
+        <item name="android:shadowDy">1</item>
+        <item name="android:shadowRadius">5</item>
     </style>
 </resources>

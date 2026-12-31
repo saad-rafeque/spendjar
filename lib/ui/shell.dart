@@ -17,6 +17,7 @@ import 'expenses.dart';
 import 'history.dart';
 import 'home.dart';
 import 'motion.dart';
+import 'scene.dart';
 import 'settings.dart';
 import 'update_sheet.dart';
 
@@ -30,6 +31,7 @@ class Shell extends StatefulWidget {
 class _ShellState extends State<Shell> with WidgetsBindingObserver {
   int _tab = 0;
   Timer? _midnight;
+  final _scroll = ValueNotifier(0.0);
   late final AppState _app = AppScope.read(context);
   late final ValueNotifier<bool> _reminderTap;
 
@@ -87,6 +89,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
   void _select(int tab) {
     FocusManager.instance.primaryFocus?.unfocus();
     setState(() => _tab = tab);
+    _scroll.value = 0;
   }
 
   /// Says which repeating expenses were added, so none appears unexplained.
@@ -145,6 +148,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
     Native.openUpdate.removeListener(_onUpdateTap);
     WidgetsBinding.instance.removeObserver(this);
     _midnight?.cancel();
+    _scroll.dispose();
     super.dispose();
   }
 
@@ -157,7 +161,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final typing = MediaQuery.viewInsetsOf(context).bottom > 0;
+    final add = _tab != 4 && MediaQuery.viewInsetsOf(context).bottom == 0;
     return PopScope(
       canPop: _tab == 0,
       onPopInvokedWithResult: (didPop, _) {
@@ -165,24 +169,53 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
       },
       child: AnnotatedRegion<SystemUiOverlayStyle>(
         value: overlayStyle(p),
-        child: Backdrop(
-          child: Scaffold(
-            backgroundColor: Colors.transparent,
-            extendBody: true,
-            // Keeps scrolled content out from behind the clock and status icons.
-            body: SafeArea(
-              bottom: false,
-              child: TabSlider(index: _tab, color: p.glass ? Colors.transparent : p.bg, children: [
-                HomeScreen(onSeeAll: () => _select(1)),
-                const ExpensesScreen(),
-                const AnalyticsScreen(),
-                const HistoryScreen(),
-                const SettingsScreen(),
-              ]),
-            ),
-            floatingActionButton: _tab == 4 || typing ? null : const _AddButton(),
+        child: SceneMotion(
+          tab: _tab,
+          scroll: _scroll,
+          child: Backdrop(
+            // Messages sit just above the bar, beside the + button and level with it.
+            child: Theme(
+              data: Theme.of(context).copyWith(
+                snackBarTheme: Theme.of(context).snackBarTheme.copyWith(insetPadding: EdgeInsets.fromLTRB(16, 0, add ? 84 : 16, 18)),
+              ),
+              child: Scaffold(
+                backgroundColor: Colors.transparent,
+                extendBody: true,
+                body: NotificationListener<ScrollNotification>(
+                  onNotification: (n) {
+                    if (n.metrics.axis == Axis.vertical) _scroll.value = n.metrics.pixels;
+                    return false;
+                  },
+                  // Keeps scrolled content out from behind the clock and status icons.
+                  child: SafeArea(
+                    bottom: false,
+                    child: Stack(children: [
+                      TabSlider(index: _tab, color: p.glass ? Colors.transparent : p.bg, children: [
+                        HomeScreen(onSeeAll: () => _select(1)),
+                        const ExpensesScreen(),
+                        const AnalyticsScreen(),
+                        const HistoryScreen(),
+                        const SettingsScreen(),
+                      ]),
+                      // Not the Scaffold's own button: messages would then float above it, in mid-page.
+                      Builder(
+                        builder: (context) => Positioned(
+                          right: 16,
+                          bottom: MediaQuery.paddingOf(context).bottom + 16,
+                          child: AnimatedSwitcher(
+                            duration: Duration(milliseconds: stillMotion(context) ? 0 : 420),
+                            switchInCurve: drift,
+                            switchOutCurve: Curves.easeInCubic,
+                            transitionBuilder: (child, t) => ScaleTransition(scale: t, child: child),
+                            child: add ? const RepaintBoundary(child: _AddButton()) : const SizedBox.shrink(),
+                          ),
+                        ),
+                      ),
+                    ]),
+                  ),
+                ),
             // A real bottom bar: the keyboard covers it and messages sit above it.
-            bottomNavigationBar: _NavBar(
+            bottomNavigationBar: RepaintBoundary(child: _NavBar(
               child: Stack(children: [
                 Positioned.fill(child: _NavMarker(index: _tab, count: _tabs.length)),
                 Row(children: [
@@ -190,6 +223,8 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
                     Expanded(child: _NavItem(icon: icon, label: label, selected: i == _tab, onTap: () => _select(i))),
                 ]),
               ]),
+            )),
+              ),
             ),
           ),
         ),
@@ -227,17 +262,29 @@ class _NavMarker extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    Color light(double a) => p.text.withValues(alpha: a);
-    return Droplet(
-      index: index,
-      count: count,
-      thin: 9,
-      child: Container(
-        margin: const EdgeInsets.all(5),
-        decoration: BoxDecoration(
-          gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [light(p.dark ? 0.2 : 0.1), light(p.dark ? 0.08 : 0.05)]),
-          borderRadius: BorderRadius.circular(27),
-          border: Border.all(color: light(p.dark ? 0.16 : 0.08)),
+    final tint = p.scene == null ? p.text : p.accent;
+    Color light(double a) => tint.withValues(alpha: a);
+    // Behind the icon only. The names below differ in length and grow with the
+    // phone's text size, so no fixed shape could hold them all.
+    return Align(
+      alignment: Alignment.topCenter,
+      child: Padding(
+        padding: const EdgeInsets.only(top: 7),
+        child: SizedBox(
+          height: 32,
+          child: Droplet(
+            index: index,
+            count: count,
+            thin: 6,
+            child: Container(
+              margin: const EdgeInsets.symmetric(horizontal: 7),
+              decoration: BoxDecoration(
+                gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [light(p.dark ? 0.26 : 0.14), light(p.dark ? 0.12 : 0.08)]),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: light(p.dark ? 0.2 : 0.1)),
+              ),
+            ),
+          ),
         ),
       ),
     );
@@ -273,14 +320,12 @@ class _NavItem extends StatelessWidget {
           scale: 0.86,
           child: SizedBox(
             height: 64,
-            child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-              // The chosen icon lifts a little and takes the accent.
-              AnimatedSlide(
-                offset: Offset(0, selected ? -0.06 : 0),
-                duration: Duration(milliseconds: still ? 0 : 460),
-                curve: drift,
+            child: Column(children: [
+              const SizedBox(height: 7),
+              SizedBox(
+                height: 32,
                 child: AnimatedScale(
-                  scale: selected ? 1.14 : 1,
+                  scale: selected ? 1.08 : 1,
                   duration: Duration(milliseconds: still ? 0 : 460),
                   curve: drift,
                   child: TweenAnimationBuilder<Color?>(
@@ -290,15 +335,17 @@ class _NavItem extends StatelessWidget {
                   ),
                 ),
               ),
-              const SizedBox(height: 5),
-              Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.fade,
-                softWrap: false,
-                // Like Material's own navigation bar: the label can't grow with the bar's fixed height.
-                textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.15),
-                style: context.text.labelSmall!.copyWith(fontSize: 11, color: color, fontWeight: selected ? FontWeight.w600 : FontWeight.w500),
+              const SizedBox(height: 3),
+              // Shrinks before it would lose a letter.
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  // Like Material's own navigation bar: the label can't grow with the bar's fixed height.
+                  textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.15),
+                  style: context.text.labelSmall!.copyWith(fontSize: 11, color: color, fontWeight: selected ? FontWeight.w600 : FontWeight.w500),
+                ),
               ),
             ]),
           ),

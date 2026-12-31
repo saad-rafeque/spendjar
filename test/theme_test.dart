@@ -41,4 +41,17 @@ void main() {
   test('wallpaper theme falls back to the default without a phone colour', () {
     expect(Palette.of(ColorTheme.wallpaper, Brightness.dark), same(Palette.darkPalette));
   });
+
+  test('any accent stays readable in every theme', () {
+    for (final theme in ColorTheme.values) {
+      for (final mode in Brightness.values) {
+        for (final accent in accentColors) {
+          final p = Palette.of(theme, mode).tuned(own: accent);
+          for (final (name, fg, bg) in [('page', p.accentText, p.bg), ('card', p.accentText, Color.alphaBlend(p.card, p.bg)), ('button', p.onAccent, p.accent)]) {
+            expect(_contrast(fg, bg), greaterThanOrEqualTo(4.5), reason: '${theme.name} ${mode.name} $name ${accent.toRadixString(16)}');
+          }
+        }
+      }
+    }
+  });
 }

@@ -1,33 +1,118 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/root"
     android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:background="@drawable/widget_glass"
-    android:orientation="vertical"
-    android:padding="16dp">
+    android:layout_height="match_parent">
 
-    <TextView
-        android:id="@+id/month_name"
-        style="@style/WidgetGlassLabel"
+    <ImageView
+        android:id="@+id/bg"
         android:layout_width="match_parent"
-        android:text="This month" />
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no"
+        android:scaleType="fitXY"
+        android:src="@drawable/widget_glass" />
 
-    <TextView
-        android:id="@+id/month"
-        style="@style/WidgetGlassValue"
+    <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1"
-        android:autoSizeMaxTextSize="34sp"
-        android:autoSizeMinTextSize="6sp"
-        android:autoSizeTextType="uniform"
-        android:gravity="center_vertical"
-        android:text="Rs. 85,486"
-        android:textSize="22sp" />
+        android:layout_height="match_parent"
+        android:orientation="vertical"
+        android:padding="15dp">
 
-    <TextView
-        style="@style/WidgetGlassLabel"
-        android:layout_width="match_parent"
-        android:text="spent" />
-</LinearLayout>
+        <!-- Turns from the month to today to the week by itself. -->
+        <ViewFlipper
+            android:id="@+id/pages"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:autoStart="true"
+            android:flipInterval="6000"
+            android:inAnimation="@android:anim/fade_in"
+            android:outAnimation="@android:anim/fade_out">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/month_label"
+                    style="@style/WidgetGlassLabel"
+                    android:layout_width="match_parent"
+                    android:text="This month" />
+
+                <TextView
+                    android:id="@+id/month"
+                    style="@style/WidgetGlassValue"
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:layout_weight="1"
+                    android:autoSizeMaxTextSize="32sp"
+                    android:autoSizeMinTextSize="6sp"
+                    android:autoSizeTextType="uniform"
+                    android:gravity="center_vertical"
+                    android:text="Rs. 85,486"
+                    android:textSize="22sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/today_label"
+                    style="@style/WidgetGlassLabel"
+                    android:layout_width="match_parent"
+                    android:text="Today" />
+
+                <TextView
+                    android:id="@+id/today"
+                    style="@style/WidgetGlassValue"
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:layout_weight="1"
+                    android:autoSizeMaxTextSize="32sp"
+                    android:autoSizeMinTextSize="6sp"
+                    android:autoSizeTextType="uniform"
+                    android:gravity="center_vertical"
+                    android:text="Rs. 3,450"
+                    android:textSize="22sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/week_label"
+                    style="@style/WidgetGlassLabel"
+                    android:layout_width="match_parent"
+                    android:text="Last 7 days" />
+
+                <TextView
+                    android:id="@+id/week"
+                    style="@style/WidgetGlassValue"
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:layout_weight="1"
+                    android:autoSizeMaxTextSize="32sp"
+                    android:autoSizeMinTextSize="6sp"
+                    android:autoSizeTextType="uniform"
+                    android:gravity="center_vertical"
+                    android:text="Rs. 19,700"
+                    android:textSize="22sp" />
+            </LinearLayout>
+        </ViewFlipper>
+
+        <ImageView
+            android:id="@+id/line"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_marginTop="6dp"
+            android:layout_weight="1"
+            android:importantForAccessibility="no"
+            android:scaleType="fitXY"
+            android:src="@drawable/widget_line_sample" />
+    </LinearLayout>
+</FrameLayout>

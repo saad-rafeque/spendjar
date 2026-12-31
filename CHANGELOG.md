@@ -2,6 +2,28 @@
 
 Version numbers go major.minor.patch.
 
+## 1.3.0 (31 December 2026)
+
+### Added
+
+- Four strong dark themes that move: Magma, Eclipse, Aurora and Frost. The scene drifts, glows and shifts as you change tabs, rests 6 seconds after your last touch to save battery, and can be set to stand still.
+- Your own accent colour in any theme, and a slider for how see-through cards are.
+- *Home cards*: put the cards of Home in your own order, or hide some.
+- Widgets have their own theme and a see-through slider. The month's total now takes turns with today and the last 7 days over a small chart, and bigger widgets show more.
+- Udhaar messages: one tap writes an English message with the amount, dates and notes you entered, in a short, polite or formal style. If you owe, it asks for their account number; if they owe you, it asks for the money and can include your own account details. Open it in WhatsApp or email, or copy it.
+- *My account details* in Settings, kept on the phone only.
+
+### Changed
+
+- Charts draw themselves when they come into view: lines run from left to right with a lit end, bars rise and glow, the category ring turns open. A finger moving over a chart feels each point.
+- Made for budget phones too: while you scroll, the app now redraws only what changed. A phone that still can't keep up gets a steady 60 frames a second, and then a simpler look without blur or moving background.
+- Lighter on the phone: only the Glass theme still blurs what is behind the bottom bar, and fewer pictures stay in memory.
+
+### Fixed
+
+- The message after deleting something appears just above the bottom bar, not in the middle of the page.
+- The marker in the bottom bar sits behind the icon and no longer cuts through the names. Long names shrink instead of losing letters.
+
 ## 1.2.0 (31 December 2026)
 
 ### Added

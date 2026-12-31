@@ -6,6 +6,7 @@ import 'core/brand.dart';
 import 'core/theme.dart';
 import 'data/models.dart';
 import 'services/native.dart';
+import 'services/pace.dart';
 import 'state/app_state.dart';
 import 'ui/lock.dart';
 import 'ui/motion.dart';
@@ -14,6 +15,8 @@ import 'ui/shell.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Room for the pictures of one theme; Flutter would keep up to 100 MB.
+  PaintingBinding.instance.imageCache.maximumSizeBytes = 16 << 20;
   LicenseRegistry.addLicense(() async* {
     yield LicenseEntryWithLineBreaks([appName], await rootBundle.loadString('LICENSE'));
     yield LicenseEntryWithLineBreaks(['Inter'], await rootBundle.loadString('assets/fonts/OFL.txt'));
@@ -22,6 +25,7 @@ Future<void> main() async {
   final state = await AppState.load();
   state.sync(); // widget may still hold data from before an update
   state.drive.sync();
+  Pace.app.watch();
   runApp(AppScope(state: state, child: const ExpenseApp()));
 }
 
@@ -31,14 +35,14 @@ class ExpenseApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final settings = AppScope.of(context).settings;
-    return ValueListenableBuilder(
-      valueListenable: Native.wallpaperSeed,
-      builder: (context, wallpaper, _) => _app(settings, wallpaper),
+    return ListenableBuilder(
+      listenable: Listenable.merge([Native.wallpaperSeed, Pace.app.simple]),
+      builder: (context, _) => _app(settings, Native.wallpaperSeed.value, Pace.app.simple.value),
     );
   }
 
-  Widget _app(Settings settings, int? wallpaper) {
-    Palette palette(Brightness b) => Palette.of(settings.colorTheme, b, wallpaper: wallpaper);
+  Widget _app(Settings settings, int? wallpaper, bool simple) {
+    Palette palette(Brightness b) => Palette.of(settings.colorTheme, b, wallpaper: wallpaper).tuned(own: settings.accent, fill: settings.cardFill, moving: settings.movingScene, simple: simple);
     return MaterialApp(
       title: appName,
       debugShowCheckedModeBanner: false,

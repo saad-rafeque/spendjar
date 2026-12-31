@@ -77,12 +77,22 @@ class FitText extends StatelessWidget {
   );
 }
 
+/// One piece of a scrolling page. It is drawn once and then only moved, so
+/// scrolling costs little on slow phones.
+class SliverPart extends StatelessWidget {
+  const SliverPart({super.key, required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => SliverToBoxAdapter(child: RepaintBoundary(child: child));
+}
+
 /// Space at the end of a scrolling tab, see [navClearance].
 class SliverNavClearance extends StatelessWidget {
   const SliverNavClearance({super.key});
 
   @override
-  Widget build(BuildContext context) => SliverToBoxAdapter(child: SizedBox(height: navClearance(context)));
+  Widget build(BuildContext context) => SliverPart(child: SizedBox(height: navClearance(context)));
 }
 
 /// A progress bar that fills up when it appears or changes.
@@ -204,7 +214,7 @@ List<Widget> groupedExpenseSlivers(BuildContext context, List<Expense> list, {bo
   }
   return [
     for (final MapEntry(key: day, value: items) in groups.entries) ...[
-      SliverToBoxAdapter(child: DayHeader(day: day, total: totalOf(items))),
+      SliverPart(child: DayHeader(day: day, total: totalOf(items))),
       SliverList.separated(
         itemCount: items.length,
         itemBuilder: (_, i) => ExpenseRow(items[i]),

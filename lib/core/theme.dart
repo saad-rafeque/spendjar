@@ -7,6 +7,7 @@ import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import '../data/models.dart' show ColorTheme;
 import '../ui/motion.dart' show StackTransitions;
 import '../ui/ink.dart';
+import '../ui/scene.dart';
 
 /// Semantic colour tokens. Components read these, never raw hex.
 class Palette extends ThemeExtension<Palette> {
@@ -32,7 +33,11 @@ class Palette extends ThemeExtension<Palette> {
     required this.scheme,
     required this.dark,
     this.glow = const [],
-  });
+    this.scene,
+    this.moving = true,
+    this.simple = false,
+    Color? chart2,
+  }) : chart2 = chart2 ?? chart;
 
   final Color bg;
 
@@ -40,6 +45,18 @@ class Palette extends ThemeExtension<Palette> {
   /// then see-through.
   final List<Color> glow;
   bool get glass => glow.isNotEmpty;
+
+  /// Name of the artwork behind every page, in the scene themes.
+  final String? scene;
+
+  /// Whether the scene moves.
+  final bool moving;
+
+  /// For phones that can't keep up: nothing blurs and the scene stands still.
+  final bool simple;
+
+  /// Where the chart colour runs to at the top of bars and the end of lines.
+  final Color chart2;
 
   /// Fill of cards.
   final Color card;
@@ -234,6 +251,54 @@ class Palette extends ThemeExtension<Palette> {
     dark: false,
   );
 
+  /// The strong dark themes: a moving scene behind dark glass. They have no
+  /// light version.
+  static Palette _scene(String name, {required Color bg, required List<Color> glow, required Color pane, required Color accent, required Color onAccent, required Color accentText, required Color chart, required Color chart2}) => Palette(
+    scene: name,
+    bg: bg,
+    glow: glow,
+    card: pane.withValues(alpha: 0.72),
+    sheet: pane.withValues(alpha: 0.88),
+    cardBorder: const Color(0x2EFFFFFF),
+    hairline: const Color(0x21FFFFFF),
+    field: const Color(0x17FFFFFF),
+    text: const Color(0xFFF8F6F6),
+    textMuted: const Color(0xFFD5D0D3),
+    textFaint: const Color(0xFFBDB7BC),
+    accent: accent,
+    onAccent: onAccent,
+    accentText: accentText,
+    chart: chart,
+    chart2: chart2,
+    chartMuted: chart.withValues(alpha: 0.25),
+    danger: const Color(0xFFFFA79D),
+    up: const Color(0xFFF3C3A7),
+    down: const Color(0xFF8FE0C0),
+    toast: Color.lerp(pane, Colors.white, 0.1)!,
+    scheme: ColorScheme.fromSeed(seedColor: accent, brightness: Brightness.dark).copyWith(
+      primary: accentText,
+      onPrimary: onAccent,
+      surface: Color.lerp(pane, Colors.white, 0.04),
+      onSurface: const Color(0xFFF8F6F6),
+      onSurfaceVariant: const Color(0xFFD5D0D3),
+      surfaceContainerHigh: Color.lerp(pane, Colors.white, 0.04),
+      surfaceContainer: Color.lerp(pane, Colors.white, 0.04),
+      surfaceContainerHighest: Color.lerp(pane, Colors.white, 0.14),
+    ),
+    dark: true,
+  );
+
+  static final scenes = {
+    ColorTheme.magma: _scene('magma', bg: const Color(0xFF0A0608), glow: const [Color(0xFFB03A0C), Color(0xFF4A1220), Color(0xFF12070C)], pane: const Color(0xFF150C10), //
+        accent: const Color(0xFFFF6B1F), onAccent: const Color(0xFF1C0800), accentText: const Color(0xFFFFA06A), chart: const Color(0xFFFF6A22), chart2: const Color(0xFFFFC04A)),
+    ColorTheme.eclipse: _scene('eclipse', bg: const Color(0xFF07050F), glow: const [Color(0xFF7A3CF0), Color(0xFF351070), Color(0xFF0B0718)], pane: const Color(0xFF110C20), //
+        accent: const Color(0xFFB083FF), onAccent: const Color(0xFF160530), accentText: const Color(0xFFCBAEFF), chart: const Color(0xFF9A6BFF), chart2: const Color(0xFFFF8AE2)),
+    ColorTheme.aurora: _scene('aurora', bg: const Color(0xFF030C12), glow: const [Color(0xFF17B583), Color(0xFF0D4A6B), Color(0xFF04121A)], pane: const Color(0xFF07161E), //
+        accent: const Color(0xFF2FE0A2), onAccent: const Color(0xFF00241A), accentText: const Color(0xFF6BEFC2), chart: const Color(0xFF25CFA0), chart2: const Color(0xFF8CF5E0)),
+    ColorTheme.frost: _scene('frost', bg: const Color(0xFF040810), glow: const [Color(0xFF2F86E0), Color(0xFF12327A), Color(0xFF060C18)], pane: const Color(0xFF0A1322), //
+        accent: const Color(0xFF63B7FF), onAccent: const Color(0xFF001A30), accentText: const Color(0xFF9AD2FF), chart: const Color(0xFF4AA3FF), chart2: const Color(0xFFC4F1FF)),
+  };
+
   /// A Material 3 palette generated from one colour.
   factory Palette.fromSeed(Color seed, Brightness brightness) {
     final s = ColorScheme.fromSeed(seedColor: seed, brightness: brightness);
@@ -264,9 +329,36 @@ class Palette extends ThemeExtension<Palette> {
     );
   }
 
+  /// This look with the user's own choices: an [own] accent colour, and how
+  /// solid cards are ([fill]) where something shows through them.
+  Palette tuned({int? own, double? fill, bool moving = true, bool simple = false}) {
+    moving = moving && !simple;
+    if (own == null && (fill == null || !glass) && moving == this.moving && simple == this.simple) return this;
+    // Lighter or darker until it reads as text on the page and on cards.
+    Color readable(Color c) {
+      final under = [bg, Color.alphaBlend(card, bg)];
+      for (var i = 0; i < 20 && under.any((u) => contrast(c, u) < 4.6); i++) {
+        c = Color.lerp(c, dark ? Colors.white : Colors.black, 0.12)!;
+      }
+      return c;
+    }
+
+    final a = own == null ? null : Color(own);
+    final read = a == null ? null : readable(a);
+    final on = a == null ? null : (contrast(Colors.white, a) >= 4.5 ? Colors.white : const Color(0xFF101010));
+    return Palette(
+      bg: bg, card: fill == null || !glass ? card : card.withValues(alpha: fill), sheet: sheet, cardBorder: cardBorder, hairline: hairline, //
+      field: field, text: text, textMuted: textMuted, textFaint: textFaint, accent: a ?? accent, onAccent: on ?? onAccent, //
+      accentText: read ?? accentText, chart: read ?? chart, chart2: read == null ? chart2 : Color.lerp(read, dark ? Colors.white : Colors.black, 0.45)!, //
+      chartMuted: read?.withValues(alpha: 0.25) ?? chartMuted, danger: danger, up: up, down: down, toast: toast, dark: dark, glow: glow, scene: scene, moving: moving, simple: simple,
+      scheme: read == null ? scheme : scheme.copyWith(primary: read, onPrimary: dark ? const Color(0xFF101010) : Colors.white, secondary: read, inversePrimary: dark ? read : null),
+    );
+  }
+
   /// [wallpaper] is the phone's own colour, when it has one. Without it the
   /// wallpaper theme looks like the default.
   factory Palette.of(ColorTheme theme, Brightness brightness, {int? wallpaper}) {
+    if (scenes[theme] case final scene?) return scene;
     if (theme == ColorTheme.glass) return brightness == Brightness.dark ? darkGlass : lightGlass;
     final seed = theme == ColorTheme.wallpaper ? wallpaper : theme.seed;
     if (theme == ColorTheme.graphite || seed == null) return brightness == Brightness.dark ? darkPalette : lightPalette;
@@ -286,6 +378,12 @@ extension PaletteX on BuildContext {
 }
 
 const _tabular = [FontFeature.tabularFigures()];
+
+/// WCAG contrast between two opaque colours.
+double contrast(Color a, Color b) {
+  final x = a.computeLuminance() + 0.05, y = b.computeLuminance() + 0.05;
+  return x > y ? x / y : y / x;
+}
 
 /// Status and navigation bar icons that stay visible on [Palette.bg].
 SystemUiOverlayStyle overlayStyle(Palette p) => (p.dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark).copyWith(
@@ -440,12 +538,16 @@ class Panel extends StatelessWidget {
     );
   }
 
+  /// Blurring makes the phone draw the whole page a second time, in every
+  /// frame. Only the Glass theme, which is about that look, pays for it.
+  static bool _blurs(Palette p) => p.glass && p.scene == null && !p.simple;
+
   Widget _glass(Palette p) {
     final corners = borderRadius ?? BorderRadius.circular(radius + 6);
     final pane = CustomPaint(
       foregroundPainter: _GlassEdge(p.glass ? p.cardBorder : p.text.withValues(alpha: p.dark ? 0.26 : 0.14), corners),
       child: Material(
-        color: seeThrough ? p.sheet.withValues(alpha: 0.74) : (strong ? p.sheet : p.card),
+        color: seeThrough ? p.sheet.withValues(alpha: _blurs(p) ? 0.74 : 0.95) : (strong ? p.sheet : p.card),
         borderRadius: corners,
         clipBehavior: Clip.antiAlias,
         child: Padding(padding: padding, child: child),
@@ -453,7 +555,7 @@ class Panel extends StatelessWidget {
     );
     // Cards lie on the smooth page background, where a blur would cost time
     // and change nothing.
-    if (!strong) return pane;
+    if (!strong || !_blurs(p)) return pane;
     return ClipRRect(borderRadius: corners, child: BackdropFilter(filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24), child: pane));
   }
 }
@@ -499,7 +601,7 @@ class Backdrop extends StatelessWidget {
       fit: StackFit.passthrough,
       children: [
         // Its own layer: scrolling never repaints it.
-        Positioned.fill(child: RepaintBoundary(child: CustomPaint(painter: GlowPainter(p)))),
+        Positioned.fill(child: RepaintBoundary(child: p.scene == null ? CustomPaint(painter: GlowPainter(p)) : SceneView(palette: p))),
         child,
       ],
     );

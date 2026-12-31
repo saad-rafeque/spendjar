@@ -46,9 +46,9 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
     return CustomScrollView(
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       slivers: [
-        const SliverToBoxAdapter(child: TabHeader('Expenses')),
-        const SliverToBoxAdapter(child: SizedBox(height: 18)),
-        SliverToBoxAdapter(
+        const SliverPart(child: TabHeader('Expenses')),
+        const SliverPart(child: SizedBox(height: 18)),
+        SliverPart(
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: gutter),
             child: Row(children: [
@@ -95,7 +95,7 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
           ),
         ),
         if (app.expenses.isNotEmpty)
-          SliverToBoxAdapter(
+          SliverPart(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(gutter, 16, gutter, 0),
               child: Row(children: [
@@ -111,7 +111,7 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
             ),
           ),
         if (app.expenses.isEmpty)
-          SliverToBoxAdapter(
+          SliverPart(
             child: EmptyState(
               title: 'No expenses recorded yet.',
               body: 'Everything you record appears here, newest first, and stays searchable.',
@@ -120,7 +120,7 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
             ),
           )
         else if (list.isEmpty)
-          SliverToBoxAdapter(
+          SliverPart(
             child: Column(children: [
               const EmptyState(title: 'Nothing matches', body: 'Try a different search or loosen the filters.'),
               if (filtering)

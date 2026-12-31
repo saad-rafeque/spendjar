@@ -45,19 +45,22 @@ lib/
     settings_store.dart  Settings persisted in shared_preferences
   domain/
     analytics.dart     Pure functions: periods, totals, comparisons, budgets, udhaar, filtering
+    udhaar_message.dart  Texts that ask for a payment or an account number
     merge.dart         Combines two phones' data (pure, order-independent)
   services/
     reminders.dart     Scheduled local notifications
     data_transfer.dart CSV / JSON export and JSON import
     drive_sync.dart    Google sign-in and the synced file in Drive
+    pace.dart          Eases off on phones too slow for the screen's frame rate
     updater.dart       Finds, downloads and verifies new releases
   state/
     app_state.dart     App-wide state (AppScope)
-  ui/                  Screens: shell (tab bar), home, expenses, expense form/detail,
+  ui/                  scene.dart moves the artwork of the scene themes; customise.dart holds the look settings. Screens: shell (tab bar), home, expenses, expense form/detail,
                        analytics, charts, history, settings, onboarding, shared widgets
 test/
   *_test.dart          Unit tests: analytics, amounts, backups, database upgrade, themes, updater
-assets/                App icon and the Inter font
+assets/                App icon, the Inter font and the scenes behind the moving themes
+tool/scenes.py         Draws those scenes from noise
 ```
 
 ## Design notes
@@ -100,7 +103,7 @@ Long-press the home screen → Widgets → SpendJar.
 - **Spent this month** (2x2), **Spending by category** (4x2) and **Budget left** (2x2), in `MonthWidgets.kt`.
 - **Quick add and 7 days**, in `ExpenseWidget.kt`. One row tall: a **+** button (*Add expense*) and a chart of the last seven days. Two or more rows: also today's and this month's totals and the three latest expenses.
 
-All read the JSON that `AppState.widgetData` saves for the next 32 days, so they roll over at midnight by themselves. With app lock on it holds no amounts.
+All read the JSON that `AppState.widgetData` saves for the next 32 days, so they roll over at midnight by themselves. With app lock on it holds no amounts. `look` in the same JSON is the theme and how solid the widgets are; `WidgetLook.kt` paints it.
 
 ## Google Drive sync (Android)
 

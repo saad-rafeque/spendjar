@@ -42,13 +42,13 @@ Daily trends, categories, weekdays, month against month, and a calendar of every
 
 <p align="center"><img src="docs/images/udhaar.webp" alt="Udhaar list, one person's balance, and monthly budgets"></p>
 
-*Udhaar* is Urdu for money lent or borrowed. Note what you gave or got, and settle up when it's paid back. Set one budget for the whole month and see which categories it went to, or add a limit per category. Budgets warn you at 80% and when you go over.
+*Udhaar* is Urdu for money lent or borrowed. Note what you gave or got, and settle up when it's paid back. One tap writes the message for you, short, polite or formal: ask for their account number when you owe, or for your money with your own account details attached. Copy it, or open it in WhatsApp or email. Set one budget for the whole month and see which categories it went to, or add a limit per category. Budgets warn you at 80% and when you go over.
 
 ## 🎨 Your colours
 
 <p align="center"><img src="docs/images/themes.webp" alt="Glass in light and dark, and the Violet, Forest and Sunset themes"></p>
 
-Black, white and green by default, plus a see-through glass theme and seven Material themes, all in light and dark. On Android 12 and later it can also follow your wallpaper.
+Black, white and green by default, plus a see-through glass theme and seven Material themes, all in light and dark. Four strong dark themes (Magma, Eclipse, Aurora, Frost) have slowly moving artwork behind them. Pick your own accent colour, and give the widgets their own theme. On Android 12 and later it can also follow your wallpaper.
 
 ## 🧰 Also inside
 
