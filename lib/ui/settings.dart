@@ -34,6 +34,26 @@ class SettingsScreen extends StatelessWidget {
       padding: EdgeInsets.only(top: MediaQuery.paddingOf(context).top, bottom: navClearance(context)),
       children: [
         const TabHeader('Settings'),
+        if (Platform.isAndroid) ...[
+          const SizedBox(height: 10),
+          ListenableBuilder(
+            listenable: app.updater,
+            builder: (context, _) {
+              final update = app.updater.available;
+              return _Row(
+                icon: LucideIcons.refreshCw,
+                title: update == null ? 'Check for updates' : 'Update to ${update.version}',
+                value: update != null
+                    ? 'New'
+                    : Native.version.isEmpty
+                    ? null
+                    : 'Version ${Native.version}',
+                alert: update != null,
+                onTap: () => _checkUpdate(context),
+              );
+            },
+          ),
+        ],
         const SectionLabel('Appearance'),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: gutter),
@@ -210,20 +230,7 @@ class SettingsScreen extends StatelessWidget {
           ),
         ),
         const SectionLabel('About'),
-        ListenableBuilder(
-          listenable: app.updater,
-          builder: (context, _) => _Row(
-            icon: LucideIcons.info,
-            title: appName,
-            value: app.updater.available != null
-                ? 'Update to ${app.updater.available!.version}'
-                : Native.version.isEmpty
-                ? null
-                : 'Version ${Native.version}',
-            alert: app.updater.available != null,
-            onTap: Platform.isAndroid ? () => _checkUpdate(context) : null,
-          ),
-        ),
+        _Row(icon: LucideIcons.info, title: appName, value: Native.version.isEmpty ? null : 'Version ${Native.version}'),
         _Row(
           icon: LucideIcons.scale,
           title: 'Licenses',

@@ -12,6 +12,10 @@ Version numbers go major.minor.patch.
 - App lock (optional): open SpendJar with your fingerprint, face or the phone's PIN. Widgets then hide your amounts.
 - Three home-screen widgets: the month's total (2x2), spending by category (4x2) and budget left (2x2).
 
+### Changed
+
+- *Check for updates* is now a button at the top of Settings.
+
 ## 1.0.0 (31 December 2026)
 
 The first release of SpendJar, based on LifeSync 2.0.

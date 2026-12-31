@@ -103,7 +103,7 @@ All read the JSON that `AppState.widgetData` saves for the next 32 days, so they
 
 The app checks `releases/latest` of the repo named in `releasesRepo` (`lib/services/updater.dart`):
 
-- on launch, on return after six hours, and from Settings → About. Each new version is offered once, then stays under Settings → About;
+- on launch, on return after six hours, and from the button at the top of Settings. Each new version is offered once, then stays at the top of Settings;
 - once a day in the background (`UpdateJob`), which posts a notification if notifications are allowed for SpendJar.
 
 *Update now* downloads the release's `.apk`, checks its size, SHA-256 (as published by GitHub), package name, version and signing key, and opens Android's installer. The user always confirms the install.
