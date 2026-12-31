@@ -1,3 +1,5 @@
+import 'dart:ui' show ImageFilter;
+
 import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show SystemUiOverlayStyle;
@@ -28,9 +30,15 @@ class Palette extends ThemeExtension<Palette> {
     required this.toast,
     required this.scheme,
     required this.dark,
+    this.glow = const [],
   });
 
   final Color bg;
+
+  /// Soft lights over [bg], only in the glass theme. [card] and [sheet] are
+  /// then see-through.
+  final List<Color> glow;
+  bool get glass => glow.isNotEmpty;
 
   /// Fill of cards.
   final Color card;
@@ -143,6 +151,88 @@ class Palette extends ThemeExtension<Palette> {
     dark: false,
   );
 
+  static const darkGlass = Palette(
+    bg: Color(0xFF0A0D18),
+    glow: [Color(0xFF1B3272), Color(0xFF4A2270), Color(0xFF0A3F47)],
+    card: Color(0x1AFFFFFF),
+    sheet: Color(0xB8161B2B),
+    cardBorder: Color(0x38FFFFFF),
+    hairline: Color(0x21FFFFFF),
+    field: Color(0x14FFFFFF),
+    text: Color(0xFFF5F7FC),
+    textMuted: Color(0xFFCDD3E2),
+    textFaint: Color(0xFFBCC3D6),
+    accent: Color(0xFF0A6BDB),
+    onAccent: Color(0xFFFFFFFF),
+    accentText: Color(0xFF96C8FF),
+    chart: Color(0xFF7DB8FF),
+    chartMuted: Color(0x407DB8FF),
+    danger: Color(0xFFFFA79D),
+    up: Color(0xFFF3C3A7),
+    down: Color(0xFF8FE0C0),
+    toast: Color(0xFF262C3F),
+    scheme: ColorScheme(
+      brightness: Brightness.dark,
+      primary: Color(0xFF96C8FF),
+      onPrimary: Color(0xFF0A0D18),
+      secondary: Color(0xFF7DB8FF),
+      onSecondary: Color(0xFF0A0D18),
+      error: Color(0xFFFFA79D),
+      onError: Color(0xFF0A0D18),
+      surface: Color(0xFF1B2133),
+      onSurface: Color(0xFFF5F7FC),
+      onSurfaceVariant: Color(0xFFCDD3E2),
+      outline: Color(0x21FFFFFF),
+      outlineVariant: Color(0x21FFFFFF),
+      inversePrimary: Color(0xFF96C8FF),
+      surfaceContainerHighest: Color(0xFF2E364D),
+      surfaceContainerHigh: Color(0xFF1B2133),
+      surfaceContainer: Color(0xFF1B2133),
+    ),
+    dark: true,
+  );
+
+  static const lightGlass = Palette(
+    bg: Color(0xFFEFF3FB),
+    glow: [Color(0xFFBFD7FF), Color(0xFFE3CCFF), Color(0xFFFFD6DC)],
+    card: Color(0x8CFFFFFF),
+    sheet: Color(0xCCF9FAFE),
+    cardBorder: Color(0xCCFFFFFF),
+    hairline: Color(0x1F10131C),
+    field: Color(0x80FFFFFF),
+    text: Color(0xFF10131C),
+    textMuted: Color(0xFF3F4658),
+    textFaint: Color(0xFF4C5366),
+    accent: Color(0xFF0A62C9),
+    onAccent: Color(0xFFFFFFFF),
+    accentText: Color(0xFF0A4FAE),
+    chart: Color(0xFF1B6FD6),
+    chartMuted: Color(0x331B6FD6),
+    danger: Color(0xFF9C2419),
+    up: Color(0xFF813812),
+    down: Color(0xFF07533D),
+    toast: Color(0xFF1C2130),
+    scheme: ColorScheme(
+      brightness: Brightness.light,
+      primary: Color(0xFF0A4FAE),
+      onPrimary: Color(0xFFFFFFFF),
+      secondary: Color(0xFF1B6FD6),
+      onSecondary: Color(0xFFFFFFFF),
+      error: Color(0xFF9C2419),
+      onError: Color(0xFFFFFFFF),
+      surface: Color(0xFFF9FAFE),
+      onSurface: Color(0xFF10131C),
+      onSurfaceVariant: Color(0xFF3F4658),
+      outline: Color(0x1F10131C),
+      outlineVariant: Color(0x1F10131C),
+      inversePrimary: Color(0xFF96C8FF),
+      surfaceContainerHighest: Color(0xFFE2E7F2),
+      surfaceContainerHigh: Color(0xFFF9FAFE),
+      surfaceContainer: Color(0xFFF9FAFE),
+    ),
+    dark: false,
+  );
+
   /// A Material 3 palette generated from one colour.
   factory Palette.fromSeed(Color seed, Brightness brightness) {
     final s = ColorScheme.fromSeed(seedColor: seed, brightness: brightness);
@@ -176,6 +266,7 @@ class Palette extends ThemeExtension<Palette> {
   /// [wallpaper] is the phone's own colour, when it has one. Without it the
   /// wallpaper theme looks like the default.
   factory Palette.of(ColorTheme theme, Brightness brightness, {int? wallpaper}) {
+    if (theme == ColorTheme.glass) return brightness == Brightness.dark ? darkGlass : lightGlass;
     final seed = theme == ColorTheme.wallpaper ? wallpaper : theme.seed;
     if (theme == ColorTheme.graphite || seed == null) return brightness == Brightness.dark ? darkPalette : lightPalette;
     return Palette.fromSeed(Color(seed), brightness);
@@ -304,7 +395,8 @@ ThemeData buildTheme(Palette p) {
 }
 
 /// A flat surface with a hairline edge. [strong] is for sheets, which sit over
-/// other content and need no edge.
+/// other content and need no edge. In the glass theme both have a light-catching
+/// edge, and [strong] blurs what is behind it.
 class Panel extends StatelessWidget {
   const Panel({
     super.key,
@@ -324,6 +416,7 @@ class Panel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
+    if (p.glass) return _glass(p);
     // Material, so ink from rows inside stays inside the rounded corners.
     return Material(
       color: strong ? p.sheet : p.card,
@@ -335,6 +428,51 @@ class Panel extends StatelessWidget {
       child: Padding(padding: padding, child: child),
     );
   }
+
+  Widget _glass(Palette p) {
+    final corners = borderRadius ?? BorderRadius.circular(radius + 6);
+    final pane = CustomPaint(
+      foregroundPainter: _GlassEdge(p.cardBorder, corners),
+      child: Material(
+        color: strong ? p.sheet : p.card,
+        borderRadius: corners,
+        clipBehavior: Clip.antiAlias,
+        child: Padding(padding: padding, child: child),
+      ),
+    );
+    // Cards lie on the smooth page background, where a blur would cost time
+    // and change nothing.
+    if (!strong) return pane;
+    return ClipRRect(borderRadius: corners, child: BackdropFilter(filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24), child: pane));
+  }
+}
+
+/// The rim of a pane of glass: bright where light falls on it, top left, and
+/// again faintly at the far corner.
+class _GlassEdge extends CustomPainter {
+  const _GlassEdge(this.color, this.radius);
+  final Color color;
+  final BorderRadius radius;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+    canvas.drawRRect(
+      radius.toRRect(rect).deflate(0.5),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1
+        ..shader = LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [color, color.withValues(alpha: color.a * 0.3), color.withValues(alpha: color.a * 0.65)],
+          stops: const [0, 0.55, 1],
+        ).createShader(rect),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_GlassEdge old) => old.color != color || old.radius != radius;
 }
 
 /// Page background.
@@ -343,7 +481,40 @@ class Backdrop extends StatelessWidget {
   final Widget child;
 
   @override
-  Widget build(BuildContext context) => ColoredBox(color: context.palette.bg, child: child);
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    if (!p.glass) return ColoredBox(color: p.bg, child: child);
+    return Stack(
+      fit: StackFit.passthrough,
+      children: [
+        // Its own layer: scrolling never repaints it.
+        Positioned.fill(child: RepaintBoundary(child: CustomPaint(painter: GlowPainter(p)))),
+        child,
+      ],
+    );
+  }
+}
+
+/// The coloured lights behind the glass theme.
+class GlowPainter extends CustomPainter {
+  const GlowPainter(this.palette);
+  final Palette palette;
+
+  static const _spots = [(Alignment(-0.9, -0.85), 0.75), (Alignment(1.1, -0.1), 0.7), (Alignment(-0.7, 0.95), 0.7)];
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+    canvas.drawRect(rect, Paint()..color = palette.bg);
+    for (final (i, color) in palette.glow.indexed) {
+      final (at, reach) = _spots[i % _spots.length];
+      final spot = Rect.fromCircle(center: at.withinRect(rect), radius: size.longestSide * reach);
+      canvas.drawRect(rect, Paint()..shader = RadialGradient(colors: [color, color.withValues(alpha: 0)]).createShader(spot));
+    }
+  }
+
+  @override
+  bool shouldRepaint(GlowPainter old) => old.palette != palette;
 }
 
 /// Title at the top of a tab.

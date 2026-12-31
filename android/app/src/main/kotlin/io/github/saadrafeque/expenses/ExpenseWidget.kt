@@ -41,6 +41,9 @@ class ExpenseWidget : AppWidgetProvider() {
     }
 
     companion object {
+        /** Shown for every amount while app lock is on. */
+        const val HIDDEN = "••••"
+
         private val recents = intArrayOf(R.id.recent0, R.id.recent1, R.id.recent2)
 
         private fun prefs(ctx: Context) = ctx.getSharedPreferences("lifesync_widget", Context.MODE_PRIVATE)
@@ -48,7 +51,11 @@ class ExpenseWidget : AppWidgetProvider() {
         fun save(ctx: Context, json: String) {
             prefs(ctx).edit().putString("data", json).apply()
             refresh(ctx)
+            MonthWidget.refreshAll(ctx)
         }
+
+        /** What the app saved last; empty before its first start. */
+        fun data(ctx: Context) = JSONObject(prefs(ctx).getString("data", null) ?: "{}")
 
         private fun refresh(ctx: Context) {
             val mgr = AppWidgetManager.getInstance(ctx)
@@ -56,7 +63,8 @@ class ExpenseWidget : AppWidgetProvider() {
         }
 
         private fun render(ctx: Context, mgr: AppWidgetManager, id: Int) {
-            val data = JSONObject(prefs(ctx).getString("data", null) ?: "{}")
+            val data = data(ctx)
+            val locked = data.optBoolean("locked")
             val totals = today(data)
             // ponytail: one size switch at 100dp; Android 12 size-mapped RemoteViews if more sizes are wanted.
             val options = mgr.getAppWidgetOptions(id)
@@ -73,6 +81,7 @@ class ExpenseWidget : AppWidgetProvider() {
             v.setTextViewText(
                 R.id.week_label,
                 when {
+                    locked -> "App lock is on"
                     empty -> "No spending yet"
                     widthDp < 280 -> "7 days"
                     else -> "Last 7 days"
@@ -83,8 +92,8 @@ class ExpenseWidget : AppWidgetProvider() {
             v.setImageViewBitmap(R.id.bars, bars(ctx, days, widthDp - 98))
 
             if (big) {
-                v.setTextViewText(R.id.today, totals.optString("today", "–"))
-                v.setTextViewText(R.id.month, totals.optString("month", "–"))
+                v.setTextViewText(R.id.today, totals.optString("today", if (locked) HIDDEN else "–"))
+                v.setTextViewText(R.id.month, totals.optString("month", if (locked) HIDDEN else "–"))
                 v.setOnClickPendingIntent(R.id.summary, open(ctx, "lifesync://home", 9))
                 val list = data.optJSONArray("recent") ?: JSONArray()
                 recents.forEachIndexed { i, row ->
@@ -92,6 +101,7 @@ class ExpenseWidget : AppWidgetProvider() {
                     v.setViewVisibility(row, if (text.isEmpty()) View.GONE else View.VISIBLE)
                     v.setTextViewText(row, text)
                 }
+                v.setTextViewText(R.id.empty, if (locked) "Open SpendJar to see your expenses" else "No expenses yet")
                 v.setViewVisibility(R.id.empty, if (list.length() == 0) View.VISIBLE else View.GONE)
             }
             mgr.updateAppWidget(id, v)
@@ -101,7 +111,7 @@ class ExpenseWidget : AppWidgetProvider() {
          * The app saves the totals as they will read on each of the coming days,
          * so "Today" is right after midnight even if the app wasn't opened.
          */
-        private fun today(data: JSONObject): JSONObject {
+        fun today(data: JSONObject): JSONObject {
             val days = data.optJSONArray("days") ?: return data // saved by an older version
             val now = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
             for (i in 0 until days.length()) {
@@ -136,7 +146,7 @@ class ExpenseWidget : AppWidgetProvider() {
             return bmp
         }
 
-        private fun open(ctx: Context, link: String, code: Int): PendingIntent = PendingIntent.getActivity(
+        fun open(ctx: Context, link: String, code: Int): PendingIntent = PendingIntent.getActivity(
             ctx, code,
             Intent(Intent.ACTION_VIEW, Uri.parse(link), ctx, MainActivity::class.java),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,

@@ -15,7 +15,7 @@ So SpendJar opens straight to your numbers, works offline, and has nothing to bu
 | | Some popular apps | SpendJar |
 |:---:|---|---|
 | 👤 | Sign in before you start | No account at all |
-| 💳 | More budgets need a paid plan | A budget for every category, free |
+| 💳 | More budgets need a paid plan | A total budget and one for every category, free |
 | 📢 | Ads in the free version | No ads |
 | ☁️ | Records synced through their servers | Records stay on your phone |
 | 🔍 | Closed code | Open code that anyone can check |
@@ -28,7 +28,9 @@ Need bank sync or wallets shared with family? SpendJar doesn't do that, so anoth
 
 <p align="center"><img src="docs/images/add-expense.webp" width="280" alt="Adding an expense: tap plus, type the amount, pick a category, save"></p>
 
-Tap **+**, type the amount, pick a category, save. The home-screen widget has a **+** too.
+Tap **+**, type the amount, pick a category, save. The home-screen widget has a **+** too. Rent and bills can add themselves every month.
+
+More widgets: the month's total, spending by category, and budget left. An optional app lock asks for your fingerprint or PIN and hides the amounts on the widgets.
 
 ## 📊 See where it goes
 
@@ -40,13 +42,13 @@ Daily trends, categories, weekdays, month against month, and a calendar of every
 
 <p align="center"><img src="docs/images/udhaar.webp" alt="Udhaar list, one person's balance, and monthly budgets"></p>
 
-*Udhaar* is Urdu for money lent or borrowed. Note what you gave or got, and settle up when it's paid back. Budgets warn you at 80% and when you go over.
+*Udhaar* is Urdu for money lent or borrowed. Note what you gave or got, and settle up when it's paid back. Set one budget for the whole month and see which categories it went to, or add a limit per category. Budgets warn you at 80% and when you go over.
 
 ## 🎨 Your colours
 
 <p align="center"><img src="docs/images/themes.webp" alt="Ocean, Violet, Forest, Sunset and Rose themes"></p>
 
-Black, white and green by default, plus seven Material themes in light and dark. On Android 12 and later it can also follow your wallpaper.
+Black, white and green by default, plus a see-through glass theme and seven Material themes, all in light and dark. On Android 12 and later it can also follow your wallpaper.
 
 ## 🧰 Also inside
 

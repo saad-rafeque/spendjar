@@ -24,6 +24,7 @@ class HomeScreen extends StatelessWidget {
     final now = DateTime.now();
     final month = Period.month(now);
     final s = summarize(app.expenses, month, now);
+    final total = totalBudgetStatus(app, now);
     final days = dailyTotals(app.expenses, month);
     final (before, after) = samePointLastMonth(now, now);
     final cmp = compare(app.expenses, before, after);
@@ -48,19 +49,33 @@ class HomeScreen extends StatelessWidget {
               const SizedBox(width: 12),
               Expanded(child: FitText(fmt.month(now), style: context.text.labelMedium, alignment: Alignment.centerRight)),
             ]),
-            const SizedBox(height: 30),
-            Text('Spent in ${fmt.monthName(now)}', style: context.text.labelMedium),
-            const SizedBox(height: 6),
+            const SizedBox(height: 18),
+            Row(children: [
+              Expanded(child: Text('Spent in ${fmt.monthName(now)}', style: context.text.labelMedium)),
+              TextButton(
+                onPressed: () => total == null ? editTotalBudget(context) : openBudgets(context),
+                style: TextButton.styleFrom(padding: const EdgeInsets.only(left: 12)),
+                child: Text(total == null ? 'Set budget' : 'Budget'),
+              ),
+            ]),
             Semantics(
               label: 'Spent this month: ${fmt.money(s.total)}',
               excludeSemantics: true,
               child: FitText(fmt.money(s.total), rolling: true, style: context.text.displaySmall!.copyWith(fontSize: 46, letterSpacing: -2)),
             ),
             const SizedBox(height: 8),
+            if (total != null) ...[
+              BudgetLeft(total),
+              const SizedBox(height: 6),
+            ],
             if (s.count > 0) ...[
               Delta(cmp.pct, suffix: 'vs same point in ${fmt.monthName(addMonths(now, -1))}'),
               const SizedBox(height: 26),
-              CategorySplit(totals: categoryTotals(inPeriod(app.expenses, month)), categoryOf: app.category),
+              CategorySplit(
+                totals: categoryTotals(inPeriod(app.expenses, month)),
+                categoryOf: app.category,
+                filled: total?.share ?? 1,
+              ),
             ],
           ]),
         ),

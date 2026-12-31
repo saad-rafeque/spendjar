@@ -311,18 +311,61 @@ class BudgetStatus {
 }
 
 /// This month's state of every budget, the most used up first.
+/// [all] of the money counts towards the budget for the whole month.
 List<BudgetStatus> budgetStatuses(List<Expense> all, Iterable<Budget> budgets, DateTime now) {
-  final spent = {for (final c in categoryTotals(inPeriod(all, Period.month(now)))) c.categoryId: c.total};
+  final month = inPeriod(all, Period.month(now));
+  final spent = {for (final c in categoryTotals(month)) c.categoryId: c.total, Budget.totalId: totalOf(month)};
   return [for (final b in budgets) BudgetStatus(b.categoryId, b.amount, spent[b.categoryId] ?? 0)]
     ..sort((a, b) => b.share.compareTo(a.share));
 }
 
-/// The budget that [after] pushed over the warning mark or the limit since
-/// [before], or null. Each mark is reported once, when it is crossed.
-BudgetStatus? crossedBudget(List<BudgetStatus> before, List<BudgetStatus> after) {
+/// The budgets that [after] pushed over the warning mark or the limit since
+/// [before]. Each mark is reported once, when it is crossed.
+List<BudgetStatus> crossedBudgets(List<BudgetStatus> before, List<BudgetStatus> after) {
   final old = {for (final b in before) b.categoryId: b.level};
-  return after.where((b) => b.level.index > (old[b.categoryId] ?? BudgetLevel.ok).index).firstOrNull;
+  return after.where((b) => b.level.index > (old[b.categoryId] ?? BudgetLevel.ok).index).toList();
 }
+
+// ---------------------------------------------------------------------------
+// Repeating expenses
+// ---------------------------------------------------------------------------
+
+/// The [n]th day after the first on which [r] falls due. Counted from the first
+/// day each time, so the 31st becomes 28 February and then 31 March again.
+DateTime _occurrence(Repeat r, int n) {
+  if (r.every == RepeatEvery.week) return addDays(r.start, 7 * n);
+  final month = addMonths(monthOf(r.start), r.every == RepeatEvery.year ? 12 * n : n);
+  final lastDay = addDays(addMonths(month, 1), -1).day;
+  return DateTime(month.year, month.month, r.start.day > lastDay ? lastDay : r.start.day);
+}
+
+/// Days after [Repeat.last] on which [r] is due, without end.
+Iterable<DateTime> _upcoming(Repeat r) sync* {
+  for (var n = 1; ; n++) {
+    final d = _occurrence(r, n);
+    if (d.isAfter(r.last)) yield d;
+  }
+}
+
+DateTime nextDue(Repeat r) => _upcoming(r).first;
+
+/// Every expense [r] owes up to and including the day of [now].
+List<Expense> dueExpenses(Repeat r, DateTime now) => [
+  for (final d in _upcoming(r).takeWhile((d) => !d.isAfter(dayOf(now))))
+    Expense(
+      id: '${r.id}@${d.year}-${'${d.month}'.padLeft(2, '0')}-${'${d.day}'.padLeft(2, '0')}',
+      amount: r.amount,
+      title: r.title,
+      categoryId: r.categoryId,
+      occurredAt: d,
+      hasTime: false,
+      notes: r.notes,
+      paymentMethod: r.paymentMethod,
+      recurring: true,
+      createdAt: now,
+      updatedAt: now,
+    ),
+];
 
 // ---------------------------------------------------------------------------
 // Udhaar (money lent and borrowed)

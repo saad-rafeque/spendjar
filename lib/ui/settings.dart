@@ -17,6 +17,7 @@ import 'budgets.dart';
 import 'motion.dart';
 import 'udhaar.dart';
 import 'update_sheet.dart';
+import 'repeats.dart';
 import 'widgets.dart';
 
 class SettingsScreen extends StatelessWidget {
@@ -152,8 +153,18 @@ class SettingsScreen extends StatelessWidget {
         _Row(
           icon: LucideIcons.gauge,
           title: 'Monthly budgets',
-          value: app.budgets.isEmpty ? 'None' : '${app.budgets.length}',
+          value: switch ((app.totalBudget, app.budgets.length)) {
+            (final t?, _) => fmt.money(t.amount),
+            (null, 0) => 'None',
+            (null, final n) => '$n',
+          },
           onTap: () => openBudgets(context),
+        ),
+        _Row(
+          icon: LucideIcons.repeat,
+          title: 'Repeating expenses',
+          value: app.repeats.isEmpty ? 'None' : '${app.repeats.length}',
+          onTap: () => openRepeats(context),
         ),
         _Row(
           icon: LucideIcons.handCoins,
@@ -161,6 +172,19 @@ class SettingsScreen extends StatelessWidget {
           value: app.debts.isEmpty ? 'None' : 'Open',
           onTap: () => openUdhaar(context),
         ),
+        if (Platform.isAndroid) ...[
+          const SectionLabel('Privacy'),
+          SwitchListTile(
+            contentPadding: const EdgeInsets.symmetric(horizontal: gutter),
+            value: s.appLock,
+            onChanged: (on) => _setLock(context, on),
+            title: Text('App lock', style: context.text.bodyLarge),
+            subtitle: Text(
+              "Opens with your fingerprint, face or the phone's PIN. Home-screen widgets hide your amounts.",
+              style: context.text.bodySmall,
+            ),
+          ),
+        ],
         const SectionLabel('Data'),
         _Row(icon: LucideIcons.download, title: 'Export expenses', value: 'CSV or JSON', onTap: () => showExportSheet(context)),
         if (Platform.isAndroid)
@@ -211,6 +235,24 @@ class SettingsScreen extends StatelessWidget {
         ),
       ],
     );
+  }
+
+  /// Turning the lock on or off needs the unlock itself, so nobody else can.
+  Future<void> _setLock(BuildContext context, bool on) async {
+    final app = AppScope.read(context);
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      if (on && !await Native.canLock()) {
+        messenger.showSnackBar(const SnackBar(content: Text("Set a screen lock in your phone's settings first.")));
+        return;
+      }
+      if (!await Native.unlock(on ? 'Turn on app lock' : 'Turn off app lock')) return;
+      await app.updateSettings(app.settings.copyWith(appLock: on));
+      await Native.hideInRecents(on);
+    } catch (e) {
+      debugPrint('app lock failed: $e');
+      messenger.showSnackBar(const SnackBar(content: Text("App lock couldn't be changed. Please try again.")));
+    }
   }
 
   Future<void> _checkUpdate(BuildContext context) async {
@@ -348,7 +390,7 @@ class _RestoreSheetState extends State<_RestoreSheet> {
     try {
       final data = await load();
       if (data == null) return;
-      final done = await app.import(data.categories, data.expenses, budgets: data.budgets, debts: data.debts, currency: data.currency);
+      final done = await app.import(data.categories, data.expenses, budgets: data.budgets, totalBudget: data.totalBudget, debts: data.debts, repeats: data.repeats, currency: data.currency);
       if (mounted) Navigator.pop(context);
       String count(int n) => '$n ${n == 1 ? 'expense' : 'expenses'}';
       messenger.showSnackBar(
@@ -556,6 +598,9 @@ class _Swatch extends StatelessWidget {
     alignment: Alignment.center,
     decoration: BoxDecoration(
       color: palette.scheme.surfaceContainerHigh,
+      gradient: palette.glass
+          ? LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: palette.glow)
+          : null,
       borderRadius: BorderRadius.circular(16),
       border: Border.all(color: ring, width: selected ? 2 : 1),
     ),
@@ -701,6 +746,8 @@ class _ExportSheetState extends State<_ExportSheet> {
         expenses: items.reversed.toList(),
         categories: app.categories,
         budgets: app.budgets,
+        totalBudget: app.totalBudget,
+        repeats: app.repeats,
         debts: app.debts,
         currency: app.settings.currency,
         format: _format,

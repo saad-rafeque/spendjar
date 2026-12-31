@@ -93,7 +93,7 @@ class Reminders {
             'budget_alerts',
             'Budget alerts',
             tag: categoryId,
-            channelDescription: 'When a category gets close to, or over, its monthly budget',
+            channelDescription: 'When your spending gets close to, or over, a monthly budget',
             importance: Importance.high,
             priority: Priority.high,
             color: const Color(0xFFC5E063),

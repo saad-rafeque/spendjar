@@ -11,6 +11,7 @@ import '../domain/analytics.dart';
 import '../state/app_state.dart';
 import 'budgets.dart' show announceBudget;
 import 'motion.dart';
+import 'repeats.dart';
 import 'widgets.dart';
 
 bool _formOpen = false;
@@ -56,6 +57,9 @@ class _ExpenseFormState extends State<ExpenseForm> {
       : null;
   late PaymentMethod? _method = widget.expense?.paymentMethod;
   late bool _recurring = widget.expense?.recurring ?? false;
+
+  /// How often this adds itself. Null: only marked as recurring.
+  RepeatEvery? _every;
   String? _amountError;
   bool _saving = false;
 
@@ -134,9 +138,10 @@ class _ExpenseFormState extends State<ExpenseForm> {
           createdAt: now,
           updatedAt: now,
         );
-    final BudgetStatus? alert;
+    final List<BudgetStatus> alerts;
     try {
-      alert = await app.saveExpense(e);
+      alerts = await app.saveExpense(e);
+      if (_recurring && _every != null) await app.startRepeat(e, _every!);
     } catch (_) {
       if (!mounted) return;
       setState(() => _saving = false);
@@ -145,7 +150,9 @@ class _ExpenseFormState extends State<ExpenseForm> {
     }
     HapticFeedback.lightImpact();
     if (mounted) Navigator.pop(context);
-    if (alert != null) await announceBudget(app, messenger, alert);
+    for (final a in alerts) {
+      await announceBudget(app, messenger, a);
+    }
   }
 
   Future<void> _pickDate() async {
@@ -374,13 +381,41 @@ class _ExpenseFormState extends State<ExpenseForm> {
               ),
             ),
             const SizedBox(height: 14),
-            SwitchListTile(
-              contentPadding: const EdgeInsets.symmetric(horizontal: gutter),
-              value: _recurring,
-              onChanged: (v) => setState(() => _recurring = v),
-              title: Text('Recurring expense', style: context.text.bodyLarge),
-              subtitle: Text('Rent, internet, subscriptions, insurance', style: context.text.bodySmall),
-            ),
+            if (widget.expense == null ? null : app.repeatOf(widget.expense!) case final repeat?)
+              ListTile(
+                contentPadding: const EdgeInsets.symmetric(horizontal: gutter),
+                onTap: () => openRepeats(context),
+                title: Text('Adds itself ${repeat.every.words}', style: context.text.bodyLarge),
+                subtitle: Text('Changes here are for this one only. Tap to change or stop the next ones.', style: context.text.bodySmall),
+                trailing: Icon(LucideIcons.chevronRight, size: 18, color: p.textFaint),
+              )
+            else ...[
+              SwitchListTile(
+                contentPadding: const EdgeInsets.symmetric(horizontal: gutter),
+                value: _recurring,
+                onChanged: (v) => setState(() {
+                  _recurring = v;
+                  _every = v ? RepeatEvery.month : null;
+                }),
+                title: Text('Recurring expense', style: context.text.bodyLarge),
+                subtitle: Text(
+                  _every == null ? 'Rent, internet, subscriptions, insurance' : 'Adds itself ${_every!.words} from now on',
+                  style: context.text.bodySmall,
+                ),
+              ),
+              if (_recurring)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(gutter, 4, gutter, 10),
+                  child: Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final r in RepeatEvery.values)
+                        Pill(label: r.label, selected: r == _every, onTap: () => setState(() => _every = r == _every ? null : r)),
+                    ],
+                  ),
+                ),
+            ],
             const SizedBox(height: 8),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: gutter),

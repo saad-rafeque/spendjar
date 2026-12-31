@@ -4,12 +4,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../core/format.dart';
 import '../core/theme.dart';
-import '../domain/analytics.dart' show addDays;
+import '../domain/analytics.dart' show addDays, totalOf;
 import '../services/native.dart';
 import '../services/updater.dart';
 import '../state/app_state.dart';
 import 'analytics.dart';
+import 'budgets.dart' show announceBudget;
 import 'expense_form.dart';
 import 'expenses.dart';
 import 'history.dart';
@@ -48,6 +50,8 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _reminderTap.addListener(_onReminderTap);
       _onReminderTap();
+      _app.autoAdded.addListener(_onAutoAdded);
+      _onAutoAdded();
       Native.addExpense.addListener(_onWidgetTap);
       _onWidgetTap();
       Native.openUpdate.addListener(_onUpdateTap);
@@ -85,6 +89,23 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
     setState(() => _tab = tab);
   }
 
+  /// Says which repeating expenses were added, so none appears unexplained.
+  Future<void> _onAutoAdded() async {
+    final news = _app.autoAdded.value;
+    if (news == null || !mounted) return;
+    _app.autoAdded.value = null;
+    final messenger = ScaffoldMessenger.of(context);
+    final list = news.expenses;
+    messenger.showSnackBar(SnackBar(
+      content: Text(list.length == 1
+          ? 'Added ${list.single.title}, ${fmt.money(list.single.amount)}, as it repeats.'
+          : 'Added ${list.length} repeating expenses, ${fmt.money(totalOf(list))} in all.'),
+    ));
+    for (final a in news.alerts) {
+      await announceBudget(_app, messenger, a);
+    }
+  }
+
   void _onWidgetTap() {
     final id = Native.addExpense.value;
     if (id == null || !mounted) return;
@@ -119,6 +140,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
   @override
   void dispose() {
     _reminderTap.removeListener(_onReminderTap);
+    _app.autoAdded.removeListener(_onAutoAdded);
     Native.addExpense.removeListener(_onWidgetTap);
     Native.openUpdate.removeListener(_onUpdateTap);
     WidgetsBinding.instance.removeObserver(this);
@@ -150,7 +172,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
             // Keeps scrolled content out from behind the clock and status icons.
             body: SafeArea(
               bottom: false,
-              child: TabSlider(index: _tab, color: p.bg, children: [
+              child: TabSlider(index: _tab, color: p.glass ? Colors.transparent : p.bg, children: [
                 HomeScreen(onSeeAll: () => _select(1)),
                 const ExpensesScreen(),
                 const AnalyticsScreen(),
@@ -160,19 +182,16 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
             ),
             floatingActionButton: _tab == 4 || typing ? null : const _AddButton(),
             // A real bottom bar: the keyboard covers it and messages sit above it.
-            bottomNavigationBar: Material(
-              color: p.sheet,
-              shape: Border(top: BorderSide(color: p.hairline)),
-              child: SafeArea(
-                top: false,
-                child: Stack(children: [
-                  Row(children: [
-                    for (final (i, (icon, label)) in _tabs.indexed)
-                      Expanded(child: _NavItem(icon: icon, label: label, selected: i == _tab, onTap: () => _select(i))),
-                  ]),
-                  Positioned(top: 0, left: 0, right: 0, height: 2, child: _NavMarker(index: _tab, count: _tabs.length)),
+            bottomNavigationBar: _NavBar(
+              glass: p.glass,
+              child: Stack(children: [
+                if (p.glass) Positioned.fill(child: _NavMarker(index: _tab, count: _tabs.length)),
+                Row(children: [
+                  for (final (i, (icon, label)) in _tabs.indexed)
+                    Expanded(child: _NavItem(icon: icon, label: label, selected: i == _tab, onTap: () => _select(i))),
                 ]),
-              ),
+                if (!p.glass) Positioned(top: 0, left: 0, right: 0, height: 2, child: _NavMarker(index: _tab, count: _tabs.length)),
+              ]),
             ),
           ),
         ),
@@ -181,7 +200,28 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
   }
 }
 
-/// The short line above the selected tab; it slides to the new one.
+/// A plain bar along the bottom edge, or a floating pane of glass.
+class _NavBar extends StatelessWidget {
+  const _NavBar({required this.glass, required this.child});
+  final bool glass;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => glass
+      ? SafeArea(
+          top: false,
+          minimum: const EdgeInsets.fromLTRB(14, 0, 14, 12),
+          child: Panel(strong: true, borderRadius: BorderRadius.circular(30), child: child),
+        )
+      : Material(
+          color: context.palette.sheet,
+          shape: Border(top: BorderSide(color: context.palette.hairline)),
+          child: SafeArea(top: false, child: child),
+        );
+}
+
+/// The short line above the selected tab, or the lit patch of glass behind it;
+/// it slides to the new one.
 class _NavMarker extends StatelessWidget {
   const _NavMarker({required this.index, required this.count});
   final int index;
@@ -194,7 +234,12 @@ class _NavMarker extends StatelessWidget {
     curve: Curves.easeInOutCubic,
     child: FractionallySizedBox(
       widthFactor: 1 / count,
-      child: Center(child: Container(width: 28, height: 2, color: context.palette.text)),
+      child: context.palette.glass
+          ? Container(
+              margin: const EdgeInsets.all(5),
+              decoration: BoxDecoration(color: context.palette.text.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(25)),
+            )
+          : Center(child: Container(width: 28, height: 2, color: context.palette.text)),
     ),
   );
 }
@@ -248,7 +293,7 @@ class _AddButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final shape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(16));
+    final shape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(p.glass ? 28 : 16));
     return Semantics(
       button: true,
       label: 'Add expense',

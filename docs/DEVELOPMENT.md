@@ -81,17 +81,23 @@ The JSON export is the full-fidelity backup:
   "categories": [ { "id": "food", "name": "Food", "icon": "food", "color": 4291998844, "position": 0 } ],
   "expenses":   [ { "id": "…", "amount": 12500, "title": "Lunch", "category_id": "food", "occurred_at": 1769890000000, "occurred_local": "2026-01-31T21:06:40.000", "…": "…" } ],
   "budgets":    [ { "category_id": "food", "amount": 1000000, "updated_at": 1769890000000 } ],
+  "total_budget": { "amount": 5000000, "updated_at": 1769890000000 },
   "debts":      [ { "id": "…", "person": "Ali", "amount": 50000, "gave": 1, "date": "2026-01-31T00:00:00.000", "…": "…" } ]
 }
 ```
 
-`budgets` and `debts` are optional, so older backups restore as before. Backups made by LifeSync (`"app": "LifeSync"`), the app this one grew out of, restore too.
+`budgets`, `total_budget`, `debts` and `repeats` are optional, so older backups restore as before. Backups made by LifeSync (`"app": "LifeSync"`), the app this one grew out of, restore too.
 
 CSV columns: `Date, Time, Title, Category, Amount, Currency, Payment method, Recurring, Notes`.
 
-## Home-screen widget (Android)
+## Home-screen widgets (Android)
 
-Long-press the home screen → Widgets → SpendJar. One row tall: a **+** button (*Add expense*) and a chart of the last seven days. Two or more rows: also today's and this month's totals and the three latest expenses.
+Long-press the home screen → Widgets → SpendJar.
+
+- **Spent this month** (2x2), **Spending by category** (4x2) and **Budget left** (2x2), in `MonthWidgets.kt`.
+- **Quick add and 7 days**, in `ExpenseWidget.kt`. One row tall: a **+** button (*Add expense*) and a chart of the last seven days. Two or more rows: also today's and this month's totals and the three latest expenses.
+
+All read the JSON that `AppState.widgetData` saves for the next 32 days, so they roll over at midnight by themselves. With app lock on it holds no amounts.
 
 ## Releasing
 

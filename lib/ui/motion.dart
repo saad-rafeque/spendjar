@@ -247,6 +247,7 @@ class TabSlider extends StatefulWidget {
   final int index;
 
   /// Page background, so the new tab covers the old one while it fades in.
+  /// If it is see-through the old tab fades out instead.
   final Color color;
   final List<Widget> children;
 
@@ -294,7 +295,7 @@ class _TabSliderState extends State<TabSlider> with SingleTickerProviderStateMix
                       excluding: !current,
                       child: Transform.translate(
                         offset: current ? Offset(dir * 28 * (1 - t), 0) : Offset.zero,
-                        child: Opacity(opacity: current ? t.clamp(0, 1) : 1, child: Material(color: widget.color, child: tab)),
+                        child: Opacity(opacity: current ? t.clamp(0, 1) : (widget.color.a < 1 ? 1 - t.clamp(0, 1) : 1), child: Material(color: widget.color, child: tab)),
                       ),
                     ),
                   ),

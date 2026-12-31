@@ -250,9 +250,12 @@ class Lines extends StatelessWidget {
 /// The month's spending as one bar divided by category, with the biggest
 /// three named below. Everything else is one grey part.
 class CategorySplit extends StatelessWidget {
-  const CategorySplit({super.key, required this.totals, required this.categoryOf});
+  const CategorySplit({super.key, required this.totals, required this.categoryOf, this.filled = 1});
   final List<CategoryTotal> totals;
   final Category Function(String id) categoryOf;
+
+  /// 0..1 of the bar taken by [totals]; the rest is what is left of a budget.
+  final double filled;
 
   @override
   Widget build(BuildContext context) {
@@ -265,6 +268,7 @@ class CategorySplit extends StatelessWidget {
       for (final c in top) (categoryOf(c.categoryId).name, c.share, Color(categoryOf(c.categoryId).color)),
       if (shows(rest)) ('Rest', rest, p.textFaint.withValues(alpha: 0.45)),
     ];
+    final empty = 1 - filled.clamp(0.0, 1.0);
     return Semantics(
       label: parts.map((x) => '${x.$1} ${(x.$2 * 100).round()}%').join(', '),
       excludeSemantics: true,
@@ -280,7 +284,11 @@ class CategorySplit extends StatelessWidget {
               child: Row(children: [
                 for (final (i, (_, share, color)) in parts.indexed) ...[
                   if (i > 0) const SizedBox(width: 2),
-                  Expanded(flex: math.max(1, (share * 1000).round()), child: ColoredBox(color: color, child: const SizedBox.expand())),
+                  Expanded(flex: math.max(1, (share * (1 - empty) * 1000).round()), child: ColoredBox(color: color, child: const SizedBox.expand())),
+                ],
+                if (empty > 0) ...[
+                  const SizedBox(width: 2),
+                  Expanded(flex: math.max(1, (empty * 1000).round()), child: ColoredBox(color: p.hairline, child: const SizedBox.expand())),
                 ],
               ]),
             ),

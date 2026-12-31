@@ -31,12 +31,14 @@ Future<bool> exportExpenses({
   required String label,
   required bool share,
   Iterable<Budget> budgets = const [],
+  Budget? totalBudget,
   Iterable<Debt> debts = const [],
+  Iterable<Repeat> repeats = const [],
 }) async {
   final name = '$_filePrefix-${label.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '-')}';
   final text = switch (format) {
     ExportFormat.csv => expensesCsv(expenses, categories, currency),
-    ExportFormat.json => backupJson(expenses, categories, currency, budgets: budgets, debts: debts),
+    ExportFormat.json => backupJson(expenses, categories, currency, budgets: budgets, totalBudget: totalBudget, debts: debts, repeats: repeats),
   };
   if (!share) {
     final saved = await FilePicker.saveFile(
@@ -86,7 +88,9 @@ String backupJson(
   List<Category> categories,
   Currency currency, {
   Iterable<Budget> budgets = const [],
+  Budget? totalBudget,
   Iterable<Debt> debts = const [],
+  Iterable<Repeat> repeats = const [],
 }) => const JsonEncoder.withIndent('  ').convert({
   'app': appName,
   'version': 1,
@@ -95,16 +99,22 @@ String backupJson(
   'categories': [for (final c in categories) c.toMap()],
   'expenses': [for (final e in expenses) e.toMap()],
   'budgets': [for (final b in budgets) b.toMap()],
+  if (totalBudget != null) 'total_budget': totalBudget.toMap()..remove('category_id'),
   'debts': [for (final d in debts) d.toMap()],
+  'repeats': [for (final r in repeats) r.toMap()],
 });
 
 /// A parsed backup file.
 class Backup {
-  const Backup(this.categories, this.expenses, {this.budgets = const [], this.debts = const [], this.currency, this.skipped = 0});
+  const Backup(this.categories, this.expenses, {this.budgets = const [], this.totalBudget, this.debts = const [], this.repeats = const [], this.currency, this.skipped = 0});
   final List<Category> categories;
   final List<Expense> expenses;
   final List<Budget> budgets;
+
+  /// Null when the file has none; the one on the phone then stays.
+  final Budget? totalBudget;
   final List<Debt> debts;
+  final List<Repeat> repeats;
 
   /// Null when the file names no currency this app knows.
   final Currency? currency;
@@ -146,15 +156,23 @@ Backup parseBackup(String text) {
     final e = Expense.fromMap(m);
     return e.amount > 0 && e.amount <= Formatter.maxAmount ? e : null;
   });
-  final budgets = parse(data['budgets'], (m) {
+  Budget? budget(Map<String, Object?> m) {
     final b = Budget.fromMap(m);
     return b.amount > 0 && b.amount <= Formatter.maxAmount ? b : null;
-  });
+  }
+
+  final budgets = parse(data['budgets'], budget);
+  final total = data['total_budget'];
+  final totalBudget = parse([?total], (m) => budget({...m, 'category_id': Budget.totalId})).firstOrNull;
   final debts = parse(data['debts'], (m) {
     final d = Debt.fromMap(m);
     return d.amount > 0 && d.amount <= Formatter.maxAmount && d.person.trim().isNotEmpty ? d : null;
   });
-  return Backup(cats, items, budgets: budgets, debts: debts, currency: currencies.where((c) => c.code == currency).firstOrNull, skipped: skipped);
+  final repeats = parse(data['repeats'], (m) {
+    final r = Repeat.fromMap(m);
+    return r.amount > 0 && r.amount <= Formatter.maxAmount ? r : null;
+  });
+  return Backup(cats, items, budgets: budgets, totalBudget: totalBudget, debts: debts, repeats: repeats, currency: currencies.where((c) => c.code == currency).firstOrNull, skipped: skipped);
 }
 
 /// Lets the user pick a JSON backup anywhere the system picker

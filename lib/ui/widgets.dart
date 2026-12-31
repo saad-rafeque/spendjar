@@ -466,7 +466,7 @@ class Segmented<T> extends StatelessWidget {
             bottom: 0,
             child: DecoratedBox(
               decoration: BoxDecoration(
-                color: p.dark ? p.scheme.surfaceContainerHighest : p.card,
+                color: p.glass ? Colors.white.withValues(alpha: p.dark ? 0.2 : 0.8) : (p.dark ? p.scheme.surfaceContainerHighest : p.card),
                 borderRadius: BorderRadius.circular(9),
                 border: Border.all(color: p.hairline),
               ),

@@ -43,6 +43,7 @@ class SettingsStore {
       reminderMinute: _prefs.getInt('reminderMinute') ?? d.reminderMinute,
       reminderDays: days == null ? d.reminderDays : days.map(int.parse).toSet(),
       reminderMessage: _prefs.getString('reminderMessage') ?? d.reminderMessage,
+      appLock: _prefs.getBool('appLock') ?? d.appLock,
     );
   }
 
@@ -56,5 +57,6 @@ class SettingsStore {
     await _prefs.setInt('reminderMinute', s.reminderMinute);
     await _prefs.setStringList('reminderDays', s.reminderDays.map((d) => '$d').toList());
     await _prefs.setString('reminderMessage', s.reminderMessage);
+    await _prefs.setBool('appLock', s.appLock);
   }
 }

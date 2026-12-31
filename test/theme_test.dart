@@ -16,12 +16,24 @@ void main() {
         final pairs = {
           'text': (p.text, p.bg), 'muted': (p.textMuted, p.bg), 'faint': (p.textFaint, p.bg), 'accentText': (p.accentText, p.bg), //
           'onAccent': (p.onAccent, p.accent), 'snackbar action': (buildTheme(p).snackBarTheme.actionTextColor!, p.toast), 'danger': (p.danger, p.bg), 'up': (p.up, p.bg), 'down': (p.down, p.bg),
-          for (final (n, c) in [('card', p.card), ('sheet', p.sheet)]) ...{
+          for (final (n, c) in [('card', Color.alphaBlend(p.card, p.bg)), ('sheet', Color.alphaBlend(p.sheet, p.bg))]) ...{
             '$n text': (p.text, c), '$n muted': (p.textMuted, c), '$n faint': (p.textFaint, c), '$n accentText': (p.accentText, c), //
             '$n danger': (p.danger, c), '$n up': (p.up, c), '$n down': (p.down, c),
           },
         };
         pairs.forEach((k, v) => expect(_contrast(v.$1, v.$2), greaterThanOrEqualTo(4.5), reason: '${theme.name} ${mode.name} $k'));
+      }
+    }
+  });
+
+  test('text on glass stays readable over every light behind it', () {
+    for (final p in [Palette.darkGlass, Palette.lightGlass]) {
+      for (final light in [p.bg, ...p.glow]) {
+        for (final (name, pane) in [('page', light), ('card', Color.alphaBlend(p.card, light)), ('sheet', Color.alphaBlend(p.sheet, light))]) {
+          for (final (i, c) in [p.text, p.textMuted, p.textFaint, p.accentText, p.danger, p.up, p.down].indexed) {
+            expect(_contrast(c, pane), greaterThanOrEqualTo(4.5), reason: '${p.dark ? 'dark' : 'light'} $name colour $i on $light');
+          }
+        }
       }
     }
   });

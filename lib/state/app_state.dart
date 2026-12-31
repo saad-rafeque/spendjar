@@ -19,7 +19,7 @@ import '../services/updater.dart';
 // ponytail: whole history lives in memory; fine for years of personal
 // expenses. Move to per-period SQL queries if lists reach ~100k rows.
 class AppState extends ChangeNotifier {
-  AppState(this._repo, this._store, this.reminders, this.settings, this.categories, this.expenses, this.budgets, this.debts) {
+  AppState(this._repo, this._store, this.reminders, this.settings, this.categories, this.expenses, this.budgets, this.totalBudget, this.debts, this.repeats) {
     fmt.currency = settings.currency;
     addListener(() {
       _dirty = true;
@@ -42,7 +42,9 @@ class AppState extends ChangeNotifier {
     final settings = store.load();
     // Alarms don't survive a force stop, and must follow the phone's time zone.
     if (settings.onboarded) unawaited(reminders.schedule(settings));
-    return AppState(repo, store, reminders, settings, await repo.categories(), await repo.expenses(), await repo.budgets(), await repo.debts());
+    final app = AppState(repo, store, reminders, settings, await repo.categories(), await repo.expenses(), await repo.budgets(), await repo.totalBudget(), await repo.debts(), await repo.repeats());
+    await app.addDue();
+    return app;
   }
 
   final Repository _repo;
@@ -58,8 +60,75 @@ class AppState extends ChangeNotifier {
   /// At most one per category.
   List<Budget> budgets;
 
+  /// The limit for everything spent in a month, or null.
+  Budget? totalBudget;
+
+  Iterable<Budget> get _allBudgets => [?totalBudget, ...budgets];
+
   /// Newest first.
   List<Debt> debts;
+
+  /// Expenses that add themselves.
+  List<Repeat> repeats;
+
+  Repeat? repeatOf(Expense e) => repeats.where((r) => r.made(e)).firstOrNull;
+
+  /// What [addDue] just did. The shell tells the user and clears it.
+  final autoAdded = ValueNotifier<({List<Expense> expenses, List<BudgetStatus> alerts})?>(null);
+
+  Future<void>? _adding;
+
+  /// Adds every repeating expense that fell due, also the ones missed while the
+  /// app was closed, each on its own day. Never throws, so the app always opens.
+  Future<void> addDue() => _adding ??= _addDue().catchError((Object e) {
+    debugPrint('adding repeating expenses failed: $e');
+  }).whenComplete(() => _adding = null);
+
+  Future<void> _addDue() async {
+    final now = DateTime.now();
+    final due = [for (final r in repeats) ...dueExpenses(r, now)];
+    if (due.isEmpty) return;
+    final had = {for (final e in expenses) e.id};
+    final before = budgetStatuses(expenses, _allBudgets, now);
+    await _repo.addDue(due, [for (final r in repeats) if (!nextDue(r).isAfter(now)) r.copyWith(last: dayOf(now))]);
+    repeats = await _repo.repeats();
+    expenses = await _repo.expenses();
+    notifyListeners();
+    final added = [for (final e in due) if (!had.contains(e.id)) e];
+    if (added.isEmpty) return;
+    autoAdded.value = (expenses: added, alerts: crossedBudgets(before, budgetStatuses(expenses, _allBudgets, now)));
+  }
+
+  /// Makes [e] add itself again from now on. Dates already past are not filled
+  /// in, so repeating an old expense never adds a pile of others.
+  Future<void> startRepeat(Expense e, RepeatEvery every) async {
+    final now = DateTime.now(), start = dayOf(e.occurredAt), today = dayOf(now);
+    await saveRepeat(Repeat(
+      id: e.id,
+      amount: e.amount,
+      title: e.title,
+      categoryId: categories.any((c) => c.id == e.categoryId) ? e.categoryId : Category.otherId,
+      every: every,
+      start: start,
+      last: start.isAfter(today) ? start : today,
+      paymentMethod: e.paymentMethod,
+      notes: e.notes,
+      updatedAt: now,
+    ));
+  }
+
+  Future<void> saveRepeat(Repeat r) async {
+    await _repo.saveRepeat(r);
+    repeats = await _repo.repeats();
+    notifyListeners();
+  }
+
+  /// Expenses it already added stay.
+  Future<void> stopRepeat(String id) async {
+    await _repo.deleteRepeat(id);
+    repeats = await _repo.repeats();
+    notifyListeners();
+  }
 
   static const _uuid = Uuid();
   static String newId() => _uuid.v4();
@@ -68,20 +137,21 @@ class AppState extends ChangeNotifier {
       categories.where((c) => c.id == id).firstOrNull ??
       categories.firstWhere((c) => c.id == Category.otherId, orElse: () => defaultCategories.last);
 
-  String categoryName(String id) => category(id).name;
+  /// Also names the budget for the whole month.
+  String categoryName(String id) => id == Budget.totalId ? 'Total' : category(id).name;
 
   /// Moves the expense to "Other" if its category has been deleted meanwhile
   /// (for example when undoing a delete).
   ///
-  /// Returns the budget this expense pushed close to or over its limit, if any.
-  Future<BudgetStatus?> saveExpense(Expense e) async {
+  /// Returns the budgets this expense pushed close to or over their limit.
+  Future<List<BudgetStatus>> saveExpense(Expense e) async {
     if (!categories.any((c) => c.id == e.categoryId)) e = e.copyWith(categoryId: Category.otherId);
     await _repo.saveExpense(e);
     final now = DateTime.now();
-    final before = budgetStatuses(expenses, budgets, now);
+    final before = budgetStatuses(expenses, _allBudgets, now);
     expenses = [...expenses.where((x) => x.id != e.id), e]..sort(newestFirst);
     notifyListeners();
-    return crossedBudget(before, budgetStatuses(expenses, budgets, now));
+    return crossedBudgets(before, budgetStatuses(expenses, _allBudgets, now));
   }
 
   Future<void> saveDebt(Debt d) async {
@@ -96,9 +166,13 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Sets the monthly limit for a category; null removes it.
+  /// Sets the monthly limit for a category, or for everything with
+  /// [Budget.totalId]; null removes it.
   Future<void> setBudget(String categoryId, int? amount) async {
-    if (amount == null) {
+    if (categoryId == Budget.totalId) {
+      await _repo.saveTotalBudget(amount == null ? null : Budget(categoryId: categoryId, amount: amount, updatedAt: DateTime.now()));
+      totalBudget = await _repo.totalBudget();
+    } else if (amount == null) {
       await _repo.deleteBudget(categoryId);
     } else {
       await _repo.saveBudget(Budget(categoryId: categoryId, amount: amount, updatedAt: DateTime.now()));
@@ -125,6 +199,7 @@ class AppState extends ChangeNotifier {
     await _repo.deleteCategory(id);
     categories = await _repo.categories();
     budgets = await _repo.budgets();
+    repeats = await _repo.repeats();
     expenses = await _repo.expenses();
     notifyListeners();
     await reminders.clearBudgetAlert(id);
@@ -144,7 +219,9 @@ class AppState extends ChangeNotifier {
     List<Category> cats,
     List<Expense> items, {
     List<Budget> budgets = const [],
+    Budget? totalBudget,
     List<Debt> debts = const [],
+    List<Repeat> repeats = const [],
     Currency? currency,
   }) async {
     final local = {for (final c in categories) c.id: c};
@@ -183,22 +260,36 @@ class AppState extends ChangeNotifier {
       if (id == null || (limits[id] != null && !b.updatedAt.isAfter(limits[id]!.updatedAt))) continue;
       mergedBudgets.add(Budget(categoryId: id, amount: b.amount, updatedAt: b.updatedAt));
     }
+    final limit = this.totalBudget;
+    final newTotal = totalBudget != null && (limit == null || totalBudget.updatedAt.isAfter(limit.updatedAt)) ? totalBudget : null;
     final known = {for (final d in this.debts) d.id: d};
     final mergedDebts = [
       for (final d in debts)
         if (known[d.id] == null || d.updatedAt.isAfter(known[d.id]!.updatedAt)) d,
     ];
-    await _repo.import(save, merged, budgets: mergedBudgets, debts: mergedDebts);
+    final running = {for (final r in this.repeats) r.id: r};
+    final mergedRepeats = [
+      for (final r in repeats)
+        if (running[r.id] == null || r.updatedAt.isAfter(running[r.id]!.updatedAt))
+          r.copyWith(
+            categoryId: target[r.categoryId] ?? Category.otherId,
+            last: running[r.id]?.last.isAfter(r.last) ?? false ? running[r.id]!.last : r.last,
+          ),
+    ];
+    await _repo.import(save, merged, budgets: mergedBudgets, totalBudget: newTotal, debts: mergedDebts, repeats: mergedRepeats);
     categories = await _repo.categories();
     this.budgets = await _repo.budgets();
+    this.totalBudget = await _repo.totalBudget();
     this.debts = await _repo.debts();
+    this.repeats = await _repo.repeats();
     expenses = await _repo.expenses();
     if (firstData && currency != null && currency.code != settings.currencyCode) {
       await updateSettings(settings.copyWith(currencyCode: currency.code));
     } else {
       notifyListeners();
     }
-    return (expenses: merged.length, debts: mergedDebts.length, newer: newer, other: save.isNotEmpty || mergedBudgets.isNotEmpty);
+    await addDue(); // what fell due since the backup was made
+    return (expenses: merged.length, debts: mergedDebts.length, newer: newer, other: save.isNotEmpty || mergedBudgets.isNotEmpty || newTotal != null || mergedRepeats.isNotEmpty);
   }
 
   Future<void> updateSettings(Settings s) async {
@@ -241,6 +332,7 @@ class AppState extends ChangeNotifier {
     if (today == _day) return;
     _day = today;
     notifyListeners();
+    addDue();
   }
 
   /// The app is back in front: catch up with the date, time zone and wallpaper.
@@ -284,7 +376,7 @@ class AppState extends ChangeNotifier {
       final last = _store.lastBackupFile;
       final name = await writeAutoBackup(
         folder,
-        backupJson(expenses.reversed.toList(), categories, settings.currency, budgets: budgets, debts: debts),
+        backupJson(expenses.reversed.toList(), categories, settings.currency, budgets: budgets, totalBudget: totalBudget, debts: debts, repeats: repeats),
         lastFile: last,
       );
       if (name != last) await _store.setLastBackupFile(name);
@@ -306,11 +398,12 @@ class AppState extends ChangeNotifier {
     _dirty = false;
   }
 
-  /// What the widget shows: totals, a 7-day chart (oldest first, minor
+  /// What the home-screen widgets show: totals, a 7-day chart (oldest first, minor
   /// units) and the latest three expenses. `days` holds the totals as they
   /// will read on each of the next [_widgetDays] days, so the widget rolls
-  /// over at midnight without the app being opened.
-  Map<String, Object> widgetData(DateTime now) => {
+  /// over at midnight without the app being opened. With app lock on the
+  /// widgets get no amounts at all.
+  Map<String, Object> widgetData(DateTime now) => settings.appLock ? {'locked': true} : {
     'days': [
       for (var ahead = 0; ahead < _widgetDays; ahead++)
         if (addDays(now, ahead) case final day) {'date': _isoDay(day), ..._widgetTotals(day)},
@@ -324,10 +417,36 @@ class AppState extends ChangeNotifier {
   static String _isoDay(DateTime d) => '${d.year}-${'${d.month}'.padLeft(2, '0')}-${'${d.day}'.padLeft(2, '0')}';
 
   Map<String, Object> _widgetTotals(DateTime day) {
+    final month = inPeriod(expenses, Period.month(day));
+    final total = totalOf(month);
+    final cats = categoryTotals(month);
+    // Four rows fit; a fifth category and the ones after it share the last row.
+    final shown = cats.length > 4 ? 3 : cats.length;
+    final limit = totalBudget?.amount;
     final week = [for (final d in dailyTotals(expenses, Period.lastDays(7, day))) d.total];
     return {
       'today': fmt.money(week.last),
-      'month': fmt.money(totalOf(inPeriod(expenses, Period.month(day)))),
+      'month': fmt.money(total),
+      'monthName': fmt.monthName(day),
+      'categories': [
+        for (final c in cats.take(shown))
+          {'name': categoryName(c.categoryId), 'color': category(c.categoryId).color, 'amount': fmt.money(c.total), 'share': c.share},
+        if (shown < cats.length)
+          {
+            'name': 'Rest',
+            'color': 0xFF8A93A8,
+            'amount': fmt.money(cats.skip(shown).fold(0, (s, c) => s + c.total)),
+            'share': cats.skip(shown).fold(0.0, (s, c) => s + c.share),
+          },
+      ],
+      if (limit != null)
+        'budget': {
+          'left': fmt.money((limit - total).abs()),
+          'over': total > limit,
+          'near': total >= limit * budgetWarnAt,
+          'limit': fmt.money(limit),
+          'share': total / limit,
+        },
       'week': week,
       'weekTotal': fmt.money(week.fold(0, (a, b) => a + b)),
     };

@@ -51,7 +51,7 @@ class Repository {
     return Repository(db);
   }
 
-  static const _version = 4;
+  static const _version = 5;
 
   /// Schema changes since version 1. New databases run them too, so there is
   /// one path to the current schema. Existing rows are never dropped.
@@ -83,6 +83,28 @@ class Repository {
           date TEXT NOT NULL,
           notes TEXT,
           created_at INTEGER NOT NULL,
+          updated_at INTEGER NOT NULL
+        )''');
+    }
+    if (from < 5) {
+      // Not a row in `budgets`: that table only takes real categories.
+      await db.execute('''
+        CREATE TABLE total_budget(
+          id INTEGER PRIMARY KEY CHECK (id = 1),
+          amount INTEGER NOT NULL CHECK (amount > 0),
+          updated_at INTEGER NOT NULL
+        )''');
+      await db.execute('''
+        CREATE TABLE repeats(
+          id TEXT PRIMARY KEY,
+          amount INTEGER NOT NULL CHECK (amount > 0),
+          title TEXT NOT NULL,
+          category_id TEXT NOT NULL REFERENCES categories(id),
+          every TEXT NOT NULL,
+          start TEXT NOT NULL,
+          last TEXT NOT NULL,
+          payment_method TEXT,
+          notes TEXT,
           updated_at INTEGER NOT NULL
         )''');
     }
@@ -118,11 +140,44 @@ class Repository {
   Future<void> deleteBudget(String categoryId) =>
       _db.delete('budgets', where: 'category_id = ?', whereArgs: [categoryId]);
 
+  /// The limit for the whole month, or null.
+  Future<Budget?> totalBudget() async {
+    final row = (await _db.query('total_budget')).firstOrNull;
+    return row == null ? null : Budget.fromMap({...row, 'category_id': Budget.totalId});
+  }
+
+  static Future<void> _putTotalBudget(DatabaseExecutor tx, Budget b) =>
+      tx.insert('total_budget', {...b.toMap()..remove('category_id'), 'id': 1}, conflictAlgorithm: ConflictAlgorithm.replace);
+
+  /// Null removes the limit.
+  Future<void> saveTotalBudget(Budget? b) => b == null ? _db.delete('total_budget') : _putTotalBudget(_db, b);
+
   /// Moves the category's expenses to "Other" before deleting, so no record is lost.
   Future<void> deleteCategory(String id) => _db.transaction((tx) async {
         await tx.update('expenses', {'category_id': Category.otherId},
             where: 'category_id = ?', whereArgs: [id]);
+        await tx.update('repeats', {'category_id': Category.otherId}, where: 'category_id = ?', whereArgs: [id]);
         await tx.delete('categories', where: 'id = ?', whereArgs: [id]);
+      });
+
+  Future<List<Repeat>> repeats() async => (await _db.query('repeats')).map(Repeat.fromMap).toList();
+
+  Future<void> saveRepeat(Repeat r) =>
+      _db.insert('repeats', r.toMap(), conflictAlgorithm: ConflictAlgorithm.replace);
+
+  Future<void> deleteRepeat(String id) => _db.delete('repeats', where: 'id = ?', whereArgs: [id]);
+
+  /// Adds the expenses that fell due and notes how far each repeat has come,
+  /// both or neither. An expense that is already there is left as it is.
+  Future<void> addDue(List<Expense> items, List<Repeat> done) => _db.transaction((tx) async {
+        final b = tx.batch();
+        for (final e in items) {
+          b.insert('expenses', e.toMap(), conflictAlgorithm: ConflictAlgorithm.ignore);
+        }
+        for (final r in done) {
+          b.update('repeats', {'last': r.last.toIso8601String()}, where: 'id = ?', whereArgs: [r.id]);
+        }
+        await b.commit(noResult: true);
       });
 
   Future<List<Debt>> debts() async =>
@@ -137,17 +192,23 @@ class Repository {
   /// The caller decides which rows win.
   Future<void> import(List<Category> cats, List<Expense> items, {
     List<Budget> budgets = const [],
+    Budget? totalBudget,
     List<Debt> debts = const [],
+    List<Repeat> repeats = const [],
   }) => _db.transaction((tx) async {
         for (final c in cats) {
           await _putCategory(tx, c);
         }
+        if (totalBudget != null) await _putTotalBudget(tx, totalBudget);
         final b = tx.batch();
         for (final x in budgets) {
           b.insert('budgets', x.toMap(), conflictAlgorithm: ConflictAlgorithm.replace);
         }
         for (final d in debts) {
           b.insert('debts', d.toMap(), conflictAlgorithm: ConflictAlgorithm.replace);
+        }
+        for (final r in repeats) {
+          b.insert('repeats', r.toMap(), conflictAlgorithm: ConflictAlgorithm.replace);
         }
         for (final e in items) {
           b.insert('expenses', e.toMap(), conflictAlgorithm: ConflictAlgorithm.replace);

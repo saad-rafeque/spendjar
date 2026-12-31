@@ -149,9 +149,13 @@ class Category {
       );
 }
 
-/// A monthly spending limit for one category.
+/// A monthly spending limit for one category, or for all spending ([totalId]).
 class Budget {
   const Budget({required this.categoryId, required this.amount, required this.updatedAt});
+
+  /// Stands in for a category id in the budget for the whole month.
+  static const totalId = 'total-budget';
+
   final String categoryId;
 
   /// Minor units, always positive.
@@ -164,6 +168,93 @@ class Budget {
   factory Budget.fromMap(Map<String, Object?> m) => Budget(
         categoryId: m['category_id'] as String,
         amount: m['amount'] as int,
+        updatedAt: DateTime.fromMillisecondsSinceEpoch(m['updated_at'] as int),
+      );
+}
+
+enum RepeatEvery {
+  week('Weekly', 'every week'),
+  month('Monthly', 'every month'),
+  year('Yearly', 'every year');
+
+  const RepeatEvery(this.label, this.words);
+  final String label;
+  final String words;
+}
+
+/// An expense that adds itself again. Made from a normal expense and shares its
+/// id; the ones it adds are called "id@date", so none is ever added twice.
+class Repeat {
+  const Repeat({
+    required this.id,
+    required this.amount,
+    required this.title,
+    required this.categoryId,
+    required this.every,
+    required this.start,
+    required this.last,
+    required this.updatedAt,
+    this.paymentMethod,
+    this.notes,
+  });
+
+  final String id;
+
+  /// Minor units, always positive.
+  final int amount;
+  final String title;
+  final String categoryId;
+  final RepeatEvery every;
+  final PaymentMethod? paymentMethod;
+  final String? notes;
+
+  /// Calendar day of the first expense; the others fall on the same day.
+  final DateTime start;
+
+  /// Everything due up to and including this day is done.
+  final DateTime last;
+
+  /// Last change by the user.
+  final DateTime updatedAt;
+
+  bool made(Expense e) => e.id == id || e.id.startsWith('$id@');
+
+  Repeat copyWith({int? amount, String? categoryId, DateTime? last, DateTime? updatedAt}) => Repeat(
+        id: id,
+        amount: amount ?? this.amount,
+        title: title,
+        categoryId: categoryId ?? this.categoryId,
+        every: every,
+        start: start,
+        last: last ?? this.last,
+        updatedAt: updatedAt ?? this.updatedAt,
+        paymentMethod: paymentMethod,
+        notes: notes,
+      );
+
+  Map<String, Object?> toMap() => {
+        'id': id,
+        'amount': amount,
+        'title': title,
+        'category_id': categoryId,
+        'every': every.name,
+        'start': start.toIso8601String(),
+        'last': last.toIso8601String(),
+        'payment_method': paymentMethod?.name,
+        'notes': notes,
+        'updated_at': updatedAt.millisecondsSinceEpoch,
+      };
+
+  factory Repeat.fromMap(Map<String, Object?> m) => Repeat(
+        id: m['id'] as String,
+        amount: m['amount'] as int,
+        title: m['title'] as String,
+        categoryId: m['category_id'] as String,
+        every: RepeatEvery.values.byName(m['every'] as String),
+        start: DateTime.parse(m['start'] as String),
+        last: DateTime.parse(m['last'] as String),
+        paymentMethod: PaymentMethod.fromName(m['payment_method'] as String?),
+        notes: m['notes'] as String?,
         updatedAt: DateTime.fromMillisecondsSinceEpoch(m['updated_at'] as int),
       );
 }
@@ -270,10 +361,12 @@ Currency currencyFor(String code) =>
 
 enum AppThemeMode { system, light, dark }
 
-/// Colour themes. Everything except [lime] is a Material 3 scheme generated
-/// from [seed]; [wallpaper] takes its seed from the phone (Android 12+).
+/// Colour themes. [graphite] and [glass] are drawn by hand; the others are
+/// Material 3 schemes generated from [seed]. [wallpaper] takes its seed from
+/// the phone (Android 12+).
 enum ColorTheme {
   graphite('Graphite', 0xFF14181A),
+  glass('Glass', null),
   wallpaper('Wallpaper', null),
   ocean('Ocean', 0xFF1B6EC2),
   violet('Violet', 0xFF6750A4),
@@ -305,6 +398,7 @@ class Settings {
     this.reminderMinute = 0,
     this.reminderDays = const {1, 2, 3, 4, 5, 6, 7},
     this.reminderMessage = "Have you recorded today's expenses?",
+    this.appLock = false,
   });
 
   final bool onboarded;
@@ -319,6 +413,9 @@ class Settings {
   final Set<int> reminderDays;
   final String reminderMessage;
 
+  /// Ask for a fingerprint, face or the phone's PIN before showing anything.
+  final bool appLock;
+
   Currency get currency => currencyFor(currencyCode);
 
   Settings copyWith({
@@ -331,6 +428,7 @@ class Settings {
     int? reminderMinute,
     Set<int>? reminderDays,
     String? reminderMessage,
+    bool? appLock,
   }) =>
       Settings(
         onboarded: onboarded ?? this.onboarded,
@@ -342,5 +440,6 @@ class Settings {
         reminderMinute: reminderMinute ?? this.reminderMinute,
         reminderDays: reminderDays ?? this.reminderDays,
         reminderMessage: reminderMessage ?? this.reminderMessage,
+        appLock: appLock ?? this.appLock,
       );
 }

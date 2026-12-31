@@ -41,6 +41,26 @@ void main() {
     expect([b.budgets, b.debts, b.skipped], [[], [], 0]);
   });
 
+  test('the total budget round-trips on its own; a damaged one is skipped', () {
+    final total = Budget(categoryId: Budget.totalId, amount: 9, updatedAt: DateTime(2026, 1, 2));
+    final j = jsonDecode(backupJson([], defaultCategories, usd, totalBudget: total));
+    expect(j['budgets'], isEmpty); // version 1.0.0 reads this list
+    expect(parseBackup(jsonEncode(j)).totalBudget!.toMap(), total.toMap());
+    j['total_budget']['amount'] = -1;
+    final b = parseBackup(jsonEncode(j));
+    expect((b.totalBudget, b.skipped), (null, 1));
+  });
+
+  test('repeating expenses round-trip; damaged ones are skipped', () {
+    final at = DateTime(2026, 1, 31);
+    final r = Repeat(id: 'r', amount: 5, title: 'Rent', categoryId: 'bills', every: RepeatEvery.month, start: at, last: at, updatedAt: at, paymentMethod: PaymentMethod.cash, notes: 'x');
+    final j = jsonDecode(backupJson([], defaultCategories, usd, repeats: [r]));
+    (j['repeats'] as List).addAll([{...r.toMap(), 'every': 'blue moon'}, {...r.toMap(), 'amount': 0}]);
+    final b = parseBackup(jsonEncode(j));
+    expect(b.repeats.single.toMap(), r.toMap());
+    expect(b.skipped, 2);
+  });
+
   test('the calendar day survives a change of time zone', () {
     final m = expense('Late dinner').toMap();
     m['occurred_at'] = (m['occurred_at'] as int) - const Duration(hours: 10).inMilliseconds; // another zone's reading

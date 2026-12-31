@@ -101,13 +101,63 @@ void main() {
     final app = await AppState.load();
     final now = DateTime.now();
     await app.setBudget('food', 1000);
-    expect(await app.saveExpense(expense('a', amount: 700, at: now)), isNull);
-    expect((await app.saveExpense(expense('b', amount: 100, at: now)))!.level, BudgetLevel.near);
-    expect(await app.saveExpense(expense('c', amount: 100, at: now)), isNull);
-    expect(await app.saveExpense(expense('d', amount: 100, at: now)), isNull); // exactly at the limit
-    expect((await app.saveExpense(expense('e', amount: 1, at: now)))!.level, BudgetLevel.over);
-    expect(await app.saveExpense(expense('f', amount: 5000, at: addMonths(now, -1))), isNull);
-    expect(await app.saveExpense(expense('g', amount: 5000, at: now, cat: 'bills')), isNull);
+    expect(await app.saveExpense(expense('a', amount: 700, at: now)), isEmpty);
+    expect((await app.saveExpense(expense('b', amount: 100, at: now))).single.level, BudgetLevel.near);
+    expect(await app.saveExpense(expense('c', amount: 100, at: now)), isEmpty);
+    expect(await app.saveExpense(expense('d', amount: 100, at: now)), isEmpty); // exactly at the limit
+    expect((await app.saveExpense(expense('e', amount: 1, at: now))).single.level, BudgetLevel.over);
+    expect(await app.saveExpense(expense('f', amount: 5000, at: addMonths(now, -1))), isEmpty);
+    expect(await app.saveExpense(expense('g', amount: 5000, at: now, cat: 'bills')), isEmpty);
+  });
+
+  test('the total budget counts every category and alerts next to a category budget', () async {
+    final app = await AppState.load();
+    final now = DateTime.now();
+    await app.setBudget(Budget.totalId, 1000);
+    await app.setBudget('food', 500);
+    expect(await app.saveExpense(expense('a', amount: 390, at: now)), isEmpty);
+    expect(await app.saveExpense(expense('b', amount: 300, at: now, cat: 'bills')), isEmpty);
+    expect([for (final b in await app.saveExpense(expense('c', amount: 120, at: now))) (b.categoryId, b.level)],
+        unorderedEquals([(Budget.totalId, BudgetLevel.near), ('food', BudgetLevel.over)]));
+    expect([for (final b in await app.saveExpense(expense('d', amount: 200, at: now, cat: 'travel'))) (b.categoryId, b.spent, b.level)],
+        [(Budget.totalId, 1010, BudgetLevel.over)]);
+    expect(app.budgets.single.categoryId, 'food'); // the total is never listed as a category
+
+    final again = await AppState.load();
+    expect(again.totalBudget!.amount, 1000);
+    await again.setBudget(Budget.totalId, null);
+    expect((await AppState.load()).totalBudget, isNull);
+    expect(again.budgets.single.amount, 500);
+  });
+
+  test('the total budget is restored from a backup unless the one here is newer', () async {
+    final app = await AppState.load();
+    Budget total(int amount, int year) => Budget(categoryId: Budget.totalId, amount: amount, updatedAt: DateTime(year));
+    expect((await app.import([], [], totalBudget: total(5, 2020))).other, isTrue);
+    expect(app.totalBudget!.amount, 5);
+    await app.import([], [], totalBudget: total(6, 2019));
+    expect(app.totalBudget!.amount, 5);
+    await app.import([], []); // a backup without one keeps it
+    expect(app.totalBudget!.amount, 5);
+  });
+
+  test('a database from SpendJar 1.0.0 upgrades with expenses, budgets and udhaar intact', () async {
+    final app = await AppState.load();
+    await app.saveExpense(expense('x', amount: 700));
+    await app.setBudget('food', 1000);
+    await app.saveDebt(Debt(id: 'd', person: 'Ali', amount: 5, gave: true, date: day, createdAt: day, updatedAt: day));
+    // Back to what 1.0.0 left on the phone: the same tables, without the new ones.
+    final path = p.join(dir.path, 'lifesync.db');
+    final db = await databaseFactory.openDatabase(path);
+    await db.execute('DROP TABLE total_budget');
+    await db.execute('DROP TABLE repeats');
+    await db.setVersion(4);
+    await db.close();
+
+    final after = await AppState.load();
+    expect((after.expenses.single.amount, after.budgets.single.amount, after.debts.single.person, after.totalBudget), (700, 1000, 'Ali', null));
+    await after.setBudget(Budget.totalId, 9000);
+    expect((await AppState.load()).totalBudget!.amount, 9000);
   });
 
   test('a budget survives editing its category, and goes with a deleted one', () async {
@@ -129,6 +179,73 @@ void main() {
       Budget(categoryId: 'gone', amount: 9, updatedAt: old),
     ]);
     expect({for (final b in app.budgets) b.categoryId: b.amount}, {'food': 1000, 'bills': 7});
+  });
+
+  group('repeating expenses', () {
+    final now = DateTime.now(), today = dayOf(now);
+    Repeat repeat(RepeatEvery every, DateTime start, DateTime last, {String id = 'rent', int amount = 500, DateTime? edited}) =>
+        Repeat(id: id, amount: amount, title: 'Rent', categoryId: 'bills', every: every, start: start, last: last, updatedAt: edited ?? start);
+    List<String> days(Repeat r, DateTime until) => [for (final e in dueExpenses(r, until)) e.id.split('@').last];
+
+    test('fall on the same day, or the last day of a shorter month', () {
+      final start = DateTime(2027, 12, 31);
+      expect(days(repeat(RepeatEvery.month, start, start), DateTime(2028, 4, 30, 9)), ['2028-01-31', '2028-02-29', '2028-03-31', '2028-04-30']);
+      expect(days(repeat(RepeatEvery.week, start, start), DateTime(2028, 1, 14)), ['2028-01-07', '2028-01-14']);
+      final leap = DateTime(2028, 2, 29);
+      expect(days(repeat(RepeatEvery.year, leap, leap), DateTime(2032, 3)), ['2029-02-28', '2030-02-28', '2031-02-28', '2032-02-29']);
+      expect(nextDue(repeat(RepeatEvery.month, start, DateTime(2028, 2, 10))), DateTime(2028, 2, 29));
+    });
+
+    test('missed ones are added once when the app opens, and count in the budgets', () async {
+      final app = await AppState.load();
+      await app.setBudget('bills', 400);
+      await app.saveRepeat(repeat(RepeatEvery.week, addDays(today, -21), addDays(today, -14)));
+      final opened = await AppState.load();
+      expect([for (final e in opened.expenses) e.occurredAt], [today, addDays(today, -7)]);
+      expect(opened.expenses.every((e) => e.recurring && e.amount == 500 && opened.repeatOf(e) != null), isTrue);
+      expect(opened.autoAdded.value!.expenses.length, 2);
+      expect(opened.autoAdded.value!.alerts.single.level, BudgetLevel.over);
+
+      // Deleting or editing one is final, and nothing is added twice.
+      await opened.deleteExpense(opened.expenses.first.id);
+      await opened.saveExpense(opened.expenses.single.copyWith(amount: 9));
+      await opened.addDue();
+      final again = await AppState.load();
+      expect((again.expenses.single.amount, again.autoAdded.value), (9, null));
+      await again.stopRepeat('rent');
+      expect(again.repeats, isEmpty);
+      expect(again.expenses.length, 1);
+    });
+
+    test('repeating an old expense does not fill in the past', () async {
+      final app = await AppState.load();
+      final old = expense('old', at: addDays(today, -70));
+      await app.saveExpense(old);
+      await app.startRepeat(old, RepeatEvery.week);
+      await app.addDue();
+      expect(app.expenses.length, 1);
+      expect(nextDue(app.repeats.single), addDays(today, 7));
+    });
+
+    test('a deleted category moves them to Other', () async {
+      final app = await AppState.load();
+      await app.saveRepeat(repeat(RepeatEvery.month, today, today));
+      await app.deleteCategory('bills');
+      expect((await AppState.load()).repeats.single.categoryId, Category.otherId);
+    });
+
+    test('a restore brings them back, catches up, and keeps newer changes', () async {
+      final app = await AppState.load();
+      final r = repeat(RepeatEvery.week, addDays(today, -14), addDays(today, -7));
+      final mine = expense('rent@${today.toIso8601String().substring(0, 10)}', amount: 77, cat: 'bills', at: today);
+      await app.import([], [mine], repeats: [r]);
+      expect(app.expenses.single.amount, 77); // the one in the backup is not overwritten
+      expect(app.repeats.single.last, today);
+      await app.import([], [], repeats: [repeat(RepeatEvery.week, r.start, r.last, amount: 1, edited: DateTime(2020))]);
+      expect(app.repeats.single.amount, 500);
+      await app.import([], [], repeats: [repeat(RepeatEvery.week, r.start, r.last, amount: 600, edited: DateTime(2100))]);
+      expect((app.repeats.single.amount, app.repeats.single.last, app.expenses.length), (600, today, 1));
+    });
   });
 
   test('udhaar: balances per person, settled people, and totals kept apart', () async {
@@ -161,6 +278,22 @@ void main() {
     await app.saveDebt(debt('b', 2, DateTime(2026, 5)));
     await app.import([], [], debts: [debt('a', 10, DateTime(2026, 4)), debt('b', 20, DateTime(2026, 6)), debt('c', 30, DateTime(2026, 4))]);
     expect({for (final d in app.debts) d.id: d.amount}, {'a': 1, 'b': 20, 'c': 30});
+  });
+
+  test('widgets show the month by category and the budget left, and nothing with app lock on', () async {
+    final app = await AppState.load();
+    final at = DateTime(2026, 12, 30, 9);
+    for (final (i, c) in ['food', 'bills', 'travel', 'health', 'other'].indexed) {
+      await app.saveExpense(expense(c, amount: 10000 * (5 - i), at: at, cat: c));
+    }
+    await app.setBudget(Budget.totalId, 200000);
+    Map on(int i) => (app.widgetData(DateTime(2026, 12, 30, 20))['days'] as List)[i] as Map;
+    expect([for (final c in on(0)['categories']) (c['name'], c['amount'])], [('Food', 'Rs. 500'), ('Bills', 'Rs. 400'), ('Travel', 'Rs. 300'), ('Rest', 'Rs. 300')]);
+    expect(on(0)['budget'], {'left': 'Rs. 500', 'over': false, 'near': false, 'limit': 'Rs. 2,000', 'share': 0.75});
+    expect((on(2)['monthName'], on(2)['budget']['left']), ('January', 'Rs. 2,000'));
+    expect(on(2)['categories'], isEmpty);
+    await app.updateSettings(app.settings.copyWith(appLock: true));
+    expect(app.widgetData(at), {'locked': true});
   });
 
   test('widget data rolls over to the next day, week and month by itself', () async {
