@@ -1,16 +1,31 @@
+# One pull request a month per group. Big version jumps of build tools are done
+# by hand; security fixes still arrive on their own.
 version: 2
 updates:
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: monthly
+    groups:
+      actions:
+        patterns: ['*']
   - package-ecosystem: pub
     directory: /
     schedule:
       interval: monthly
-    open-pull-requests-limit: 3
+    groups:
+      packages:
+        patterns: ['*']
+    ignore:
+      - dependency-name: '*'
+        update-types: ['version-update:semver-major']
   - package-ecosystem: gradle
     directory: /android
     schedule:
       interval: monthly
-    open-pull-requests-limit: 3
+    groups:
+      android:
+        patterns: ['*']
+    ignore:
+      - dependency-name: '*'
+        update-types: ['version-update:semver-major', 'version-update:semver-minor']
