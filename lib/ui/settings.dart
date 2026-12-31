@@ -9,11 +9,13 @@ import '../core/format.dart';
 import '../core/theme.dart';
 import '../data/models.dart';
 import '../domain/analytics.dart';
+import '../domain/merge.dart';
 import '../services/data_transfer.dart';
 import '../services/native.dart';
 import '../services/updater.dart';
 import '../state/app_state.dart';
 import 'budgets.dart';
+import 'drive_sheet.dart';
 import 'motion.dart';
 import 'udhaar.dart';
 import 'update_sheet.dart';
@@ -206,6 +208,23 @@ class SettingsScreen extends StatelessWidget {
           ),
         ],
         const SectionLabel('Data'),
+        if (Platform.isAndroid)
+          ListenableBuilder(
+            listenable: app.drive,
+            builder: (context, _) => _Row(
+              icon: LucideIcons.cloud,
+              title: 'Google Drive sync',
+              value: app.drive.account == null
+                  ? 'Off'
+                  : app.drive.problem != null
+                  ? 'Not synced'
+                  : app.drive.busy
+                  ? 'Syncing…'
+                  : 'On',
+              alert: app.drive.problem != null,
+              onTap: () => showDriveSheet(context),
+            ),
+          ),
         _Row(icon: LucideIcons.download, title: 'Export expenses', value: 'CSV or JSON', onTap: () => showExportSheet(context)),
         if (Platform.isAndroid)
           _Row(
@@ -223,9 +242,9 @@ class SettingsScreen extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.fromLTRB(gutter, 10, gutter, 0),
           child: Text(
-            'Your expenses are stored only on this device. Turn on automatic backup and pick a folder in your '
-            'phone storage (e.g. Documents/$appName): $appName saves a copy there every day you make changes, and the '
-            'folder survives uninstalling. To keep a copy in Google Drive, export a JSON backup and share it to Drive.',
+            'Google Drive sync keeps a small copy in your own Drive, so a new phone gets everything back after signing in. '
+            'Automatic backup saves a copy in a folder on this phone every day you make changes, and the folder survives '
+            'uninstalling. With both off, your data is only on this device.',
             style: context.text.bodySmall,
           ),
         ),
@@ -387,7 +406,7 @@ class _RestoreSheetState extends State<_RestoreSheet> {
   }
 
   /// Errors show inside the sheet: a snackbar would be hidden behind it.
-  Future<void> _restore(Future<Backup?> Function() load) async {
+  Future<void> _restore(Future<Snapshot?> Function() load) async {
     final app = AppScope.read(context);
     final messenger = ScaffoldMessenger.of(context);
     setState(() {

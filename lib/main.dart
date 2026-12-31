@@ -21,6 +21,7 @@ Future<void> main() async {
   await Native.init();
   final state = await AppState.load();
   state.sync(); // widget may still hold data from before an update
+  state.drive.sync();
   runApp(AppScope(state: state, child: const ExpenseApp()));
 }
 

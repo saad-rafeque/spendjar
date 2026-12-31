@@ -113,6 +113,7 @@ class Category {
     required this.icon,
     required this.color,
     this.position = 0,
+    this.editedMs = 0,
   });
 
   final String id;
@@ -125,20 +126,24 @@ class Category {
   final int color;
   final int position;
 
+  /// Last edit in epoch milliseconds; 0 for a built-in never touched.
+  final int editedMs;
+
   static const otherId = 'other';
 
   bool sameLook(Category o) => name == o.name && icon == o.icon && color == o.color;
 
-  Category copyWith({String? name, String? icon, int? color}) => Category(
+  Category copyWith({String? name, String? icon, int? color, int? editedMs}) => Category(
         id: id,
         name: name ?? this.name,
         icon: icon ?? this.icon,
         color: color ?? this.color,
         position: position,
+        editedMs: editedMs ?? this.editedMs,
       );
 
   Map<String, Object?> toMap() =>
-      {'id': id, 'name': name, 'icon': icon, 'color': color, 'position': position};
+      {'id': id, 'name': name, 'icon': icon, 'color': color, 'position': position, 'updated_at': editedMs};
 
   factory Category.fromMap(Map<String, Object?> m) => Category(
         id: m['id'] as String,
@@ -146,6 +151,7 @@ class Category {
         icon: m['icon'] as String,
         color: m['color'] as int,
         position: m['position'] as int? ?? 0,
+        editedMs: m['updated_at'] as int? ?? 0,
       );
 }
 
@@ -290,6 +296,17 @@ class Debt {
   final DateTime updatedAt;
 
   int get signed => gave ? amount : -amount;
+
+  Debt copyWith({DateTime? updatedAt}) => Debt(
+        id: id,
+        person: person,
+        amount: amount,
+        gave: gave,
+        date: date,
+        notes: notes,
+        createdAt: createdAt,
+        updatedAt: updatedAt ?? this.updatedAt,
+      );
 
   Map<String, Object?> toMap() => {
         'id': id,

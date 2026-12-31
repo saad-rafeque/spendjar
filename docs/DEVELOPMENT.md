@@ -10,6 +10,7 @@
 | Charts | `fl_chart` |
 | Notifications | `flutter_local_notifications`, `timezone`, `flutter_timezone` |
 | Export / import | `share_plus`, `file_picker`, `path_provider` |
+| Google Drive sync | `google_sign_in_android` (authorization only), Drive REST API |
 | Formatting / ids / icons | `intl`, `uuid`, `lucide_icons_flutter` |
 
 Targets: Android and iOS.
@@ -44,9 +45,11 @@ lib/
     settings_store.dart  Settings persisted in shared_preferences
   domain/
     analytics.dart     Pure functions: periods, totals, comparisons, budgets, udhaar, filtering
+    merge.dart         Combines two phones' data (pure, order-independent)
   services/
     reminders.dart     Scheduled local notifications
     data_transfer.dart CSV / JSON export and JSON import
+    drive_sync.dart    Google sign-in and the synced file in Drive
     updater.dart       Finds, downloads and verifies new releases
   state/
     app_state.dart     App-wide state (AppScope)
@@ -98,6 +101,17 @@ Long-press the home screen → Widgets → SpendJar.
 - **Quick add and 7 days**, in `ExpenseWidget.kt`. One row tall: a **+** button (*Add expense*) and a chart of the last seven days. Two or more rows: also today's and this month's totals and the three latest expenses.
 
 All read the JSON that `AppState.widgetData` saves for the next 32 days, so they roll over at midnight by themselves. With app lock on it holds no amounts.
+
+## Google Drive sync (Android)
+
+The app asks only for `drive.appdata`, its own hidden folder in the user's Drive, and keeps one gzipped JSON file there. It syncs on launch, on return, ten seconds after a change and on *Sync now*.
+
+- Every sync **merges** (`lib/domain/merge.dart`): the later edit wins, deletions are remembered (`deletions` table), same-named categories become one. A phone never replaces another's data with its own.
+- Expenses added by a repeat carry the repeat's edit time or the day before they fell due, whichever is later, so a user's change or deletion on another phone always wins over an automatic copy.
+- Data in two different currencies is never mixed; the app asks for the same currency first.
+- A file that can't be read is renamed, not overwritten. Raise `snapshotVersion` when older apps would lose data by rewriting the file.
+
+Google recognises the app by package name and signing certificate, so no key or id is in the code. In the Google Cloud project: Drive API enabled, consent screen External and published, and one OAuth client of type **Android** per package name and SHA-1 (also for debug builds). Without that, signing in says it isn't set up.
 
 ## Releasing
 

@@ -27,6 +27,32 @@ class SettingsStore {
   String? get seenUpdate => _prefs.getString('seenUpdate');
   Future<void> setSeenUpdate(String version) => _prefs.setString('seenUpdate', version);
 
+  /// Google account whose Drive holds the synced copy, or null when off.
+  String? get driveAccount => _prefs.getString('driveAccount');
+
+  /// What this phone and Drive last agreed on, to skip needless transfers.
+  String? get driveFileHash => _prefs.getString('driveFileHash');
+  String? get driveDataHash => _prefs.getString('driveDataHash');
+  String? get driveCurrency => _prefs.getString('driveCurrency');
+  DateTime? get driveSyncedAt => switch (_prefs.getInt('driveSyncedAt')) {
+        final int ms => DateTime.fromMillisecondsSinceEpoch(ms),
+        null => null,
+      };
+
+  Future<void> setDriveAccount(String? email) async {
+    if (email != null) return _prefs.setString('driveAccount', email);
+    for (final k in ['driveAccount', 'driveFileHash', 'driveDataHash', 'driveCurrency', 'driveSyncedAt']) {
+      await _prefs.remove(k);
+    }
+  }
+
+  Future<void> setDriveSynced({required String fileHash, required String dataHash, required String currency, required DateTime at}) async {
+    await _prefs.setString('driveFileHash', fileHash);
+    await _prefs.setString('driveDataHash', dataHash);
+    await _prefs.setString('driveCurrency', currency);
+    await _prefs.setInt('driveSyncedAt', at.millisecondsSinceEpoch);
+  }
+
   Settings load() {
     const d = Settings();
     final days = _prefs.getStringList('reminderDays');

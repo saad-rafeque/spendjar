@@ -363,7 +363,11 @@ List<Expense> dueExpenses(Repeat r, DateTime now) => [
       paymentMethod: r.paymentMethod,
       recurring: true,
       createdAt: now,
-      updatedAt: now,
+      // Not now: another phone may have added it earlier and the user changed
+      // or deleted it there, which must win. A copy from a newer version of the
+      // repeat wins over one from an older version. In UTC and a day early, so
+      // time zones can't put it after the user's change.
+      updatedAt: r.updatedAt.isAfter(DateTime.utc(d.year, d.month, d.day - 1)) ? r.updatedAt : DateTime.utc(d.year, d.month, d.day - 1).toLocal(),
     ),
 ];
 

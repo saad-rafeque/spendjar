@@ -20,6 +20,8 @@ The full license texts of the font and the Dart and Flutter packages are in the 
 | [fl_chart](https://pub.dev/packages/fl_chart) | 1.2.0 | MIT |
 | [flutter_local_notifications](https://pub.dev/packages/flutter_local_notifications) | 22.3.1 | BSD-3-Clause |
 | [flutter_timezone](https://pub.dev/packages/flutter_timezone) | 5.1.0 | Apache-2.0 |
+| [google_sign_in_android](https://pub.dev/packages/google_sign_in_android) | 7.2.20 | BSD-3-Clause |
+| [google_sign_in_platform_interface](https://pub.dev/packages/google_sign_in_platform_interface) | 3.1.0 | BSD-3-Clause |
 | [intl](https://pub.dev/packages/intl) | 0.20.3 | BSD-3-Clause |
 | [lucide_icons_flutter](https://pub.dev/packages/lucide_icons_flutter) | 3.1.21 | MIT |
 | [path](https://pub.dev/packages/path) | 1.9.1 | BSD-3-Clause |
@@ -114,4 +116,6 @@ Some are used only on other platforms.
 | Library | License |
 |---|---|
 | androidx.core | Apache-2.0 |
+| androidx.credentials | Apache-2.0 |
+| Google Play services sign-in (play-services-auth, googleid) | [Android SDK License](https://developer.android.com/studio/terms.html), not open source |
 | [desugar_jdk_libs](https://github.com/google/desugar_jdk_libs) | GPL-2.0 with Classpath Exception |
