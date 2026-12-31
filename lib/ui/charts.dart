@@ -262,15 +262,17 @@ class CategorySplit extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
+    // Rounded over all categories, so a category reads the same everywhere.
+    final all = wholePercents([for (final c in totals) c.share]);
     // Shares that round to 0% say nothing here.
-    bool shows(double share) => (share * 100).round() > 0;
-    final top = totals.take(3).where((c) => shows(c.share)).toList();
+    final top = [for (final (i, c) in totals.take(3).indexed) if (all[i] > 0) c];
     final rest = 1 - top.fold<double>(0, (s, c) => s + c.share);
+    final restPercent = 100 - all.take(top.length).fold<int>(0, (a, b) => a + b);
     final parts = [
       for (final c in top) (categoryOf(c.categoryId).name, c.share, Color(categoryOf(c.categoryId).color)),
-      if (shows(rest)) ('Rest', rest, p.textFaint.withValues(alpha: 0.45)),
+      if (restPercent > 0) ('Rest', rest, p.textFaint.withValues(alpha: 0.45)),
     ];
-    final percents = wholePercents([for (final x in parts) x.$2]);
+    final percents = [...all.take(top.length), restPercent];
     final empty = 1 - filled.clamp(0.0, 1.0);
     return Semantics(
       label: [for (final (i, x) in parts.indexed) '${x.$1} ${percents[i]}%'].join(', '),

@@ -268,7 +268,7 @@ List<String> monthInsights(
   final cats = categoryTotals(items);
   final top = cats.first;
   out.add('You spent ${money(top.total)} on ${categoryName(top.categoryId)} this month, '
-      '${(top.share * 100).round()}% of your spending.');
+      '${wholePercents([for (final c in cats) c.share]).first}% of your spending.');
 
   final s = summarize(all, month, now);
   final prev = summarize(all, Period.month(prevMonth), now);

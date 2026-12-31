@@ -43,9 +43,12 @@ const drift = SpringCurve(bounce: 0.28);
 /// runs ahead, the back edge follows, so it stretches on the way and draws
 /// together again on arrival. Can be sent elsewhere at any moment.
 class Droplet extends StatefulWidget {
-  const Droplet({super.key, required this.index, required this.count, required this.child});
+  const Droplet({super.key, required this.index, required this.count, this.thin = 0, required this.child});
   final int index;
   final int count;
+
+  /// How much of its height it gives up while stretched.
+  final double thin;
   final Widget child;
 
   @override
@@ -99,7 +102,8 @@ class _DropletState extends State<Droplet> with SingleTickerProviderStateMixin {
         final (left, right) = _edges;
         // Never outside the bar at the first and last place.
         final l = left.clamp(0.0, widget.count - 0.2), r = right.clamp(l + 0.2, widget.count.toDouble());
-        return Stack(children: [Positioned(left: l * step, width: (r - l) * step, top: 0, bottom: 0, child: child!)]);
+        final squeeze = widget.thin * (r - l - 1).clamp(0.0, 1.0);
+        return Stack(children: [Positioned(left: l * step, width: (r - l) * step, top: squeeze, bottom: squeeze, child: child!)]);
       },
     ),
   );

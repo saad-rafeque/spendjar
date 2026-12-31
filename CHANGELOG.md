@@ -16,6 +16,7 @@ Version numbers go major.minor.patch.
 ### Changed
 
 - *Check for updates* is now a button at the top of Settings.
+- The bottom bar is a floating pane of glass in every theme, and its marker flows like a drop to the tab you choose. Touching a row lights it softly instead of filling a box.
 - Motion flows like water: pages slide in layers, the add form grows out of its button, markers stretch as they move, and a new theme spreads from where you tap. It all stays off when the phone is set to reduce motion.
 
 ### Fixed

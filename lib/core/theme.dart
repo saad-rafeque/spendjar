@@ -6,6 +6,7 @@ import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 
 import '../data/models.dart' show ColorTheme;
 import '../ui/motion.dart' show StackTransitions;
+import '../ui/ink.dart';
 
 /// Semantic colour tokens. Components read these, never raw hex.
 class Palette extends ThemeExtension<Palette> {
@@ -327,7 +328,11 @@ ThemeData buildTheme(Palette p) {
     textTheme: text,
     scaffoldBackgroundColor: p.bg,
     extensions: [p],
-    splashFactory: InkSparkle.splashFactory,
+    splashFactory: WaterInk.factory,
+    splashColor: p.text.withValues(alpha: p.dark ? 0.11 : 0.07),
+    // The light above is the whole effect; these would fill a hard rectangle.
+    highlightColor: Colors.transparent,
+    hoverColor: Colors.transparent,
     dividerTheme: DividerThemeData(color: p.hairline, thickness: 1, space: 1),
     appBarTheme: AppBarTheme(
       backgroundColor: Colors.transparent,
@@ -405,6 +410,7 @@ class Panel extends StatelessWidget {
     this.padding = EdgeInsets.zero,
     this.strong = false,
     this.borderRadius,
+    this.seeThrough = false,
   });
 
   final Widget child;
@@ -413,10 +419,13 @@ class Panel extends StatelessWidget {
   final bool strong;
   final BorderRadius? borderRadius;
 
+  /// Glass in every theme.
+  final bool seeThrough;
+
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    if (p.glass) return _glass(p);
+    if (p.glass || seeThrough) return _glass(p);
     // Material, so ink from rows inside stays inside the rounded corners.
     return Material(
       color: strong ? p.sheet : p.card,
@@ -432,9 +441,9 @@ class Panel extends StatelessWidget {
   Widget _glass(Palette p) {
     final corners = borderRadius ?? BorderRadius.circular(radius + 6);
     final pane = CustomPaint(
-      foregroundPainter: _GlassEdge(p.cardBorder, corners),
+      foregroundPainter: _GlassEdge(p.glass ? p.cardBorder : p.text.withValues(alpha: p.dark ? 0.26 : 0.14), corners),
       child: Material(
-        color: strong ? p.sheet : p.card,
+        color: !p.glass ? p.sheet.withValues(alpha: 0.74) : (strong ? p.sheet : p.card),
         borderRadius: corners,
         clipBehavior: Clip.antiAlias,
         child: Padding(padding: padding, child: child),
