@@ -7,6 +7,8 @@
 #   KEYSTORE_PASSWORD  keystore password
 #   KEY_ALIAS          key alias (e.g. upload)
 #   KEY_PASSWORD       key password
+# Then add the variable RELEASE_FROM_CI = true (same page, Variables tab). Until
+# then this job is skipped and releases are published by hand.
 name: Release
 
 on:
@@ -18,6 +20,7 @@ permissions:
 
 jobs:
   apk:
+    if: vars.RELEASE_FROM_CI == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

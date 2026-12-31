@@ -136,7 +136,7 @@ One-time setup:
    keyAlias=upload
    keyPassword=…
    ```
-3. For GitHub builds, add repo secrets `KEYSTORE_BASE64` (`base64 -w0 upload.jks`), `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`.
+3. For GitHub builds, add repo secrets `KEYSTORE_BASE64` (`base64 -w0 upload.jks`), `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`, and the variable `RELEASE_FROM_CI` = `true`. Without them, build the APK locally and attach it to a GitHub release yourself.
 
 Each release: bump `version:` in `pubspec.yaml` (the number after `+` must go up), commit, then tag and push — `.github/workflows/release.yml` builds the signed APK and publishes the release:
 
