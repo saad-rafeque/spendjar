@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lifesync/data/models.dart';
 import 'package:lifesync/domain/analytics.dart';
+import 'package:lifesync/domain/merge.dart';
 import 'package:lifesync/state/app_state.dart';
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
@@ -32,8 +33,10 @@ void main() {
         category_id TEXT NOT NULL REFERENCES categories(id), occurred_at INTEGER NOT NULL, has_time INTEGER NOT NULL DEFAULT 0, notes TEXT,
         payment_method TEXT, recurring INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)''');
       for (final c in defaultCategories) {
-        await db.insert('categories', c.toMap());
+        await db.insert('categories', c.toMap()..remove('updated_at'));
       }
+      await db.update('categories', {'name': 'Petrol'}, where: "id = 'transport'");
+      await db.delete('categories', where: "id = 'travel'");
       for (var i = 0; i < 50; i++) {
         await db.insert('expenses', expense('e$i', amount: i + 1, at: day.subtract(Duration(days: i))).toMap()..remove('occurred_local'));
       }
@@ -44,6 +47,11 @@ void main() {
     expect(app.expenses.length, 50);
     expect(app.expenses.first.occurredAt, day);
     expect(totalOf(app.expenses), 50 * 51 ~/ 2);
+    // Synced with a fresh phone, the old changes to built-in categories win.
+    for (final m in [merge(await app.snapshot(), const Snapshot(defaultCategories, [])), merge(const Snapshot(defaultCategories, []), await app.snapshot())]) {
+      expect(m.categories.firstWhere((c) => c.id == 'transport').name, 'Petrol');
+      expect(m.categories.any((c) => c.id == 'travel'), isFalse);
+    }
     final raw = await databaseFactory.openDatabase(p.join(dir.path, 'lifesync.db'));
     expect((await raw.query('expenses', where: 'occurred_local IS NULL')), isEmpty);
   });
@@ -141,24 +149,31 @@ void main() {
     expect(app.totalBudget!.amount, 5);
   });
 
-  test('a database from SpendJar 1.0.0 upgrades with expenses, budgets and udhaar intact', () async {
+  for (final from in [4, 5]) {
+    test('a database from SpendJar 1.${from - 4}.0 upgrades with expenses, budgets and udhaar intact', () async {
     final app = await AppState.load();
     await app.saveExpense(expense('x', amount: 700));
     await app.setBudget('food', 1000);
     await app.saveDebt(Debt(id: 'd', person: 'Ali', amount: 5, gave: true, date: day, createdAt: day, updatedAt: day));
-    // Back to what 1.0.0 left on the phone: the same tables, without the new ones.
+    if (from == 5) await app.setBudget(Budget.totalId, 8000);
+    // Back to what that version left on the phone: without the newer tables.
     final path = p.join(dir.path, 'lifesync.db');
     final db = await databaseFactory.openDatabase(path);
-    await db.execute('DROP TABLE total_budget');
-    await db.execute('DROP TABLE repeats');
-    await db.setVersion(4);
+    await db.execute('ALTER TABLE categories DROP COLUMN updated_at');
+    await db.execute('DROP TABLE deletions');
+    if (from == 4) {
+      await db.execute('DROP TABLE total_budget');
+      await db.execute('DROP TABLE repeats');
+    }
+    await db.setVersion(from);
     await db.close();
 
     final after = await AppState.load();
-    expect((after.expenses.single.amount, after.budgets.single.amount, after.debts.single.person, after.totalBudget), (700, 1000, 'Ali', null));
+    expect((after.expenses.single.amount, after.budgets.single.amount, after.debts.single.person, after.totalBudget?.amount), (700, 1000, 'Ali', from == 5 ? 8000 : null));
     await after.setBudget(Budget.totalId, 9000);
     expect((await AppState.load()).totalBudget!.amount, 9000);
   });
+  }
 
   test('a budget survives editing its category, and goes with a deleted one', () async {
     final app = await AppState.load();

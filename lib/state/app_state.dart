@@ -9,7 +9,9 @@ import '../data/models.dart';
 import '../data/repository.dart';
 import '../data/settings_store.dart';
 import '../domain/analytics.dart';
+import '../domain/merge.dart';
 import '../services/data_transfer.dart';
+import '../services/drive_sync.dart';
 import '../services/native.dart';
 import '../services/reminders.dart';
 import '../services/updater.dart';
@@ -130,6 +132,8 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  bool get hasRecords => expenses.isNotEmpty || budgets.isNotEmpty || totalBudget != null || debts.isNotEmpty || repeats.isNotEmpty;
+
   static const _uuid = Uuid();
   static String newId() => _uuid.v4();
 
@@ -146,7 +150,7 @@ class AppState extends ChangeNotifier {
   /// Returns the budgets this expense pushed close to or over their limit.
   Future<List<BudgetStatus>> saveExpense(Expense e) async {
     if (!categories.any((c) => c.id == e.categoryId)) e = e.copyWith(categoryId: Category.otherId);
-    await _repo.saveExpense(e);
+    e = await _repo.saveExpense(e);
     final now = DateTime.now();
     final before = budgetStatuses(expenses, _allBudgets, now);
     expenses = [...expenses.where((x) => x.id != e.id), e]..sort(newestFirst);
@@ -189,7 +193,7 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> saveCategory(Category c) async {
-    await _repo.saveCategory(c);
+    await _repo.saveCategory(c.copyWith(editedMs: DateTime.now().millisecondsSinceEpoch));
     categories = await _repo.categories();
     notifyListeners();
   }
@@ -197,12 +201,54 @@ class AppState extends ChangeNotifier {
   Future<void> deleteCategory(String id) async {
     if (id == Category.otherId) return;
     await _repo.deleteCategory(id);
-    categories = await _repo.categories();
-    budgets = await _repo.budgets();
-    repeats = await _repo.repeats();
-    expenses = await _repo.expenses();
+    await _reload();
     notifyListeners();
     await reminders.clearBudgetAlert(id);
+  }
+
+  Future<void> _reload() async {
+    categories = await _repo.categories();
+    budgets = await _repo.budgets();
+    totalBudget = await _repo.totalBudget();
+    debts = await _repo.debts();
+    repeats = await _repo.repeats();
+    expenses = await _repo.expenses();
+  }
+
+  /// Google Drive sync, off until the user signs in.
+  late DriveSync drive = driveWith();
+
+  DriveSync driveWith({DriveAuth? auth, DriveApi? api}) => DriveSync(_store, merge: _mergeDrive, auth: auth, api: api);
+
+  @visibleForTesting
+  Future<Snapshot> snapshot() => _repo.snapshot();
+
+  /// Brings [remote] (null when Drive is empty) into this phone and returns
+  /// what both should now hold.
+  ///
+  /// Amounts carry no currency of their own, so data in different currencies
+  /// is never mixed: a changed currency spreads to the other phones, an empty
+  /// phone takes over Drive's, and anything else is left to the user.
+  Future<(Snapshot, String)> _mergeDrive(Snapshot? remote) async {
+    final mine = settings.currencyCode, theirs = remote?.currency?.code ?? mine;
+    var currency = mine;
+    if (theirs != mine && remote!.hasRecords) {
+      final last = _store.driveCurrency;
+      if (last == null ? !hasRecords : last == mine) {
+        currency = theirs;
+      } else if (last != theirs) {
+        throw DriveProblem('Your Drive data is in $theirs, but this phone uses $mine. Set the same currency here to sync.');
+      }
+    }
+    if (remote == null) return (await _repo.snapshot(), currency);
+    final before = canonicalJson(await _repo.snapshot(), mine);
+    final merged = await _repo.mergeWith(remote);
+    if (canonicalJson(merged, currency) != before) {
+      await _reload();
+      currency == mine ? notifyListeners() : await updateSettings(settings.copyWith(currencyCode: currency));
+      unawaited(addDue()); // what fell due while no phone was in use
+    }
+    return (merged, currency);
   }
 
   /// Merges a backup into the current data and returns what changed: expenses
@@ -276,13 +322,9 @@ class AppState extends ChangeNotifier {
             last: running[r.id]?.last.isAfter(r.last) ?? false ? running[r.id]!.last : r.last,
           ),
     ];
-    await _repo.import(save, merged, budgets: mergedBudgets, totalBudget: newTotal, debts: mergedDebts, repeats: mergedRepeats);
-    categories = await _repo.categories();
-    this.budgets = await _repo.budgets();
-    this.totalBudget = await _repo.totalBudget();
-    this.debts = await _repo.debts();
-    this.repeats = await _repo.repeats();
-    expenses = await _repo.expenses();
+    final now = DateTime.now().millisecondsSinceEpoch;
+    await _repo.import([for (final c in save) c.copyWith(editedMs: now)], merged, budgets: mergedBudgets, totalBudget: newTotal, debts: mergedDebts, repeats: mergedRepeats);
+    await _reload();
     if (firstData && currency != null && currency.code != settings.currencyCode) {
       await updateSettings(settings.copyWith(currencyCode: currency.code));
     } else {
@@ -338,6 +380,7 @@ class AppState extends ChangeNotifier {
   /// The app is back in front: catch up with the date, time zone and wallpaper.
   Future<void> onResumed() async {
     refreshDay();
+    unawaited(drive.sync());
     try {
       await Native.refreshWallpaper();
       if (await reminders.updateZone() && settings.onboarded) await reminders.schedule(settings);
@@ -349,6 +392,7 @@ class AppState extends ChangeNotifier {
   /// The app is leaving the screen and may be killed: write pending changes now.
   Future<void> flush() async {
     if (_dirty) await sync();
+    await drive.flush();
   }
 
   Future<void>? _syncing;
@@ -370,6 +414,7 @@ class AppState extends ChangeNotifier {
     } catch (e) {
       debugPrint('widget update failed: $e');
     }
+    drive.schedule();
     final folder = backupFolder;
     if (folder == null || expenses.isEmpty && debts.isEmpty) return;
     try {

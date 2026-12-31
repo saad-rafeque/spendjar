@@ -1,9 +1,12 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 
 import '../core/brand.dart';
 import '../core/theme.dart';
 import '../data/models.dart';
 import '../state/app_state.dart';
+import 'drive_sheet.dart';
 import 'settings.dart' show showRestoreSheet;
 import 'widgets.dart';
 
@@ -22,6 +25,12 @@ class _OnboardingState extends State<Onboarding> {
   TimeOfDay _time = const TimeOfDay(hour: 22, minute: 0);
   bool _busy = false;
 
+  Future<void> _restore(Future<void> Function(BuildContext) open) async {
+    await open(context);
+    // Restored amounts keep the currency they were recorded in.
+    if (mounted && AppScope.read(context).hasRecords) setState(() => _currency = null);
+  }
+
   Future<void> _start() async {
     setState(() => _busy = true);
     final app = AppScope.read(context);
@@ -36,14 +45,6 @@ class _OnboardingState extends State<Onboarding> {
         reminderMinute: _time.minute,
       ),
     );
-  }
-
-  Future<void> _restore() async {
-    await showRestoreSheet(context);
-    if (!mounted) return;
-    final app = AppScope.read(context);
-    // Restored amounts keep the currency they were recorded in.
-    if (app.expenses.isNotEmpty || app.debts.isNotEmpty) setState(() => _currency = null);
   }
 
   @override
@@ -103,7 +104,14 @@ class _OnboardingState extends State<Onboarding> {
               const SizedBox(height: 20),
               Align(
                 alignment: Alignment.centerLeft,
-                child: TextButton(onPressed: _restore, child: const Text('Have a backup? Restore it')),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (Platform.isAndroid)
+                      TextButton(onPressed: () => _restore(showDriveSheet), child: const Text('Used $appName before? Sign in with Google')),
+                    TextButton(onPressed: () => _restore(showRestoreSheet), child: const Text('Have a backup file? Restore it')),
+                  ],
+                ),
               ),
             ],
           ),

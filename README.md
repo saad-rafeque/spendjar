@@ -14,10 +14,10 @@ So SpendJar opens straight to your numbers, works offline, and has nothing to bu
 
 | | Some popular apps | SpendJar |
 |:---:|---|---|
-| 👤 | Sign in before you start | No account at all |
+| 👤 | Sign in before you start | No account needed |
 | 💳 | More budgets need a paid plan | A total budget and one for every category, free |
 | 📢 | Ads in the free version | No ads |
-| ☁️ | Records synced through their servers | Records stay on your phone |
+| ☁️ | Records synced through their servers | Records stay on your phone, or in your own Google Drive if you want |
 | 🔍 | Closed code | Open code that anyone can check |
 
 And **Udhaar** is built in: money you lent or borrowed is kept apart from your spending, with a balance for each person.
@@ -54,6 +54,7 @@ Black, white and green by default, plus a see-through glass theme and seven Mate
 
 - 🔔 Daily reminder at the time and on the days you choose
 - 🔎 Search and filters
+- ☁️ Optional sync with your own Google Drive, so a lost phone doesn't mean lost records
 - 💾 Automatic backup to a folder you pick, and restore
 - 📤 Export to CSV or JSON
 - 💱 PKR, USD, GBP, EUR, AED, SAR and INR
@@ -69,7 +70,8 @@ Coming from LifeSync? Export a JSON backup there and restore it on SpendJar's fi
 ## 🔒 Privacy and security
 
 - No ads, no trackers, no server of ours.
-- The app goes online only to check GitHub for updates and download one you chose.
+- The app goes online only to check GitHub for updates, download one you chose, and sync with Google Drive if you sign in.
+- Drive sync is off until you sign in. The app can reach only its own hidden folder there, not your files. To delete that copy: Drive on the web, Settings, Manage apps, SpendJar, Delete hidden app data.
 - Every update is checked before it installs: its size, its SHA-256, and that it is signed with our key.
 - If Android's own Google backup is on, your phone may include the app's data in it.
 
