@@ -95,8 +95,8 @@ class Meter extends StatelessWidget {
   @override
   Widget build(BuildContext context) => TweenAnimationBuilder<double>(
     tween: Tween(begin: 0, end: value.clamp(0, 1)),
-    duration: Duration(milliseconds: stillMotion(context) ? 0 : 600),
-    curve: swift,
+    duration: Duration(milliseconds: stillMotion(context) ? 0 : 900),
+    curve: flow,
     builder: (_, v, _) => ClipRRect(
       borderRadius: BorderRadius.circular(height / 2),
       child: LinearProgressIndicator(
@@ -455,20 +455,17 @@ class Segmented<T> extends StatelessWidget {
       padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(color: p.field, borderRadius: BorderRadius.circular(12)),
       child: LayoutBuilder(builder: (context, c) {
-        final w = c.maxWidth / values.length;
         return Stack(children: [
-          AnimatedPositioned(
-            duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 260),
-            curve: swift,
-            left: w * index,
-            width: w,
-            top: 0,
-            bottom: 0,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: p.glass ? Colors.white.withValues(alpha: p.dark ? 0.2 : 0.8) : (p.dark ? p.scheme.surfaceContainerHighest : p.card),
-                borderRadius: BorderRadius.circular(9),
-                border: Border.all(color: p.hairline),
+          Positioned.fill(
+            child: Droplet(
+              index: index,
+              count: values.length,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: p.glass ? Colors.white.withValues(alpha: p.dark ? 0.2 : 0.8) : (p.dark ? p.scheme.surfaceContainerHighest : p.card),
+                  borderRadius: BorderRadius.circular(9),
+                  border: Border.all(color: p.hairline),
+                ),
               ),
             ),
           ),
@@ -513,7 +510,7 @@ Future<T?> showAppSheet<T>(BuildContext context, WidgetBuilder builder) {
       barrierColor: Colors.black.withValues(alpha: context.palette.dark ? 0.5 : 0.25),
       sheetAnimationStyle: stillMotion(context)
           ? AnimationStyle.noAnimation
-          : const AnimationStyle(duration: Duration(milliseconds: 340), curve: swift, reverseDuration: Duration(milliseconds: 240)),
+          : const AnimationStyle(duration: Duration(milliseconds: 560), curve: flow, reverseDuration: Duration(milliseconds: 320), reverseCurve: Curves.easeInCubic),
       builder: (ctx) => Padding(
         padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(ctx).bottom),
         child: Panel(

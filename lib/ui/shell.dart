@@ -228,19 +228,15 @@ class _NavMarker extends StatelessWidget {
   final int count;
 
   @override
-  Widget build(BuildContext context) => AnimatedAlign(
-    alignment: Alignment(-1 + 2 * index / (count - 1), 0),
-    duration: Duration(milliseconds: stillMotion(context) ? 0 : 260),
-    curve: Curves.easeInOutCubic,
-    child: FractionallySizedBox(
-      widthFactor: 1 / count,
-      child: context.palette.glass
-          ? Container(
-              margin: const EdgeInsets.all(5),
-              decoration: BoxDecoration(color: context.palette.text.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(25)),
-            )
-          : Center(child: Container(width: 28, height: 2, color: context.palette.text)),
-    ),
+  Widget build(BuildContext context) => Droplet(
+    index: index,
+    count: count,
+    child: context.palette.glass
+        ? Container(
+            margin: const EdgeInsets.all(5),
+            decoration: BoxDecoration(color: context.palette.text.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(25)),
+          )
+        : FractionallySizedBox(widthFactor: 0.4, child: ColoredBox(color: context.palette.text)),
   );
 }
 
@@ -261,6 +257,7 @@ class _NavItem extends StatelessWidget {
       label: label,
       excludeSemantics: true,
       child: InkWell(
+        customBorder: p.glass ? const StadiumBorder() : null,
         onTap: () {
           HapticFeedback.selectionClick();
           onTap();
@@ -268,7 +265,13 @@ class _NavItem extends StatelessWidget {
         child: SizedBox(
           height: 60,
           child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-            Icon(icon, size: 21, color: color),
+            // The chosen icon lifts a little.
+            AnimatedScale(
+              scale: selected ? 1.12 : 1,
+              duration: Duration(milliseconds: stillMotion(context) ? 0 : 460),
+              curve: drift,
+              child: Icon(icon, size: 21, color: color),
+            ),
             const SizedBox(height: 5),
             Text(
               label,
@@ -299,7 +302,7 @@ class _AddButton extends StatelessWidget {
       label: 'Add expense',
       excludeSemantics: true,
       child: Squish(
-        scale: 0.94,
+        scale: 0.9,
         child: Material(
           color: p.accent,
           elevation: 3,

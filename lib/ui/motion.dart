@@ -11,6 +11,100 @@ bool stillMotion(BuildContext context) => MediaQuery.disableAnimationsOf(context
 /// Fast start, soft landing.
 const swift = Cubic(0.16, 1, 0.3, 1);
 
+/// Moves like something with weight in water: sets off at once, slows down
+/// softly and, with [bounce], glides a little past the end before it settles.
+class SpringCurve extends Curve {
+  const SpringCurve({this.bounce = 0});
+
+  /// 0: stops without passing the end. 0.2: passes it by about 2%.
+  final double bounce;
+
+  static const _speed = 9.0;
+
+  double _at(double t) {
+    final damping = 1 - bounce;
+    if (damping >= 1) return 1 - (1 + _speed * t) * math.exp(-_speed * t);
+    final w = _speed * math.sqrt(1 - damping * damping), decay = _speed * damping;
+    return 1 - math.exp(-decay * t) * (math.cos(w * t) + decay / w * math.sin(w * t));
+  }
+
+  // What is left at the end is spread over the way, so it lands exactly on 1.
+  @override
+  double transformInternal(double t) => _at(t) + (1 - _at(1)) * t;
+}
+
+/// For things that must not pass their end, such as pages and bars.
+const flow = SpringCurve();
+
+/// For small things that may: the selected tab, buttons, pills.
+const drift = SpringCurve(bounce: 0.28);
+
+/// Slides the box of the selected choice like a drop of water: the front edge
+/// runs ahead, the back edge follows, so it stretches on the way and draws
+/// together again on arrival. Can be sent elsewhere at any moment.
+class Droplet extends StatefulWidget {
+  const Droplet({super.key, required this.index, required this.count, required this.child});
+  final int index;
+  final int count;
+  final Widget child;
+
+  @override
+  State<Droplet> createState() => _DropletState();
+}
+
+class _DropletState extends State<Droplet> with SingleTickerProviderStateMixin {
+  late final _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 520), value: 1);
+  late double _fromLeft = widget.index.toDouble(), _fromRight = widget.index + 1;
+
+  (double, double) get _edges {
+    final left = widget.index.toDouble(), right = left + 1;
+    final front = drift.transform(_c.value), back = drift.transform(const Interval(0.14, 1).transform(_c.value));
+    final forward = left > _fromLeft;
+    return (
+      ui.lerpDouble(_fromLeft, left, forward ? back : front)!,
+      ui.lerpDouble(_fromRight, right, forward ? front : back)!,
+    );
+  }
+
+  @override
+  void didUpdateWidget(Droplet old) {
+    super.didUpdateWidget(old);
+    if (old.index == widget.index && old.count == widget.count) return;
+    if (stillMotion(context) || old.count != widget.count) {
+      _c.value = 1;
+      return;
+    }
+    // From where it is now, also when it was still on its way.
+    final t = _c.value;
+    final forward = old.index > _fromLeft;
+    final front = drift.transform(t), back = drift.transform(const Interval(0.14, 1).transform(t));
+    _fromLeft = ui.lerpDouble(_fromLeft, old.index, forward ? back : front)!;
+    _fromRight = ui.lerpDouble(_fromRight, old.index + 1, forward ? front : back)!;
+    _c.forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) => AnimatedBuilder(
+      animation: _c,
+      child: widget.child,
+      builder: (context, child) {
+        final step = box.maxWidth / widget.count;
+        final (left, right) = _edges;
+        // Never outside the bar at the first and last place.
+        final l = left.clamp(0.0, widget.count - 0.2), r = right.clamp(l + 0.2, widget.count.toDouble());
+        return Stack(children: [Positioned(left: l * step, width: (r - l) * step, top: 0, bottom: 0, child: child!)]);
+      },
+    ),
+  );
+}
+
 /// Runs [builder] from 0 to 1 once, when first visible.
 class Entrance extends StatelessWidget {
   const Entrance({super.key, required this.builder, this.duration = const Duration(milliseconds: 700), this.curve = Curves.linear, this.child});
@@ -38,15 +132,15 @@ class Rise extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final wait = math.min(order, 8) * 30;
-    final total = 320 + wait;
+    final wait = math.min(order, 8) * 35;
+    final total = 560 + wait;
     return Entrance(
       duration: Duration(milliseconds: total),
-      curve: Interval(wait / total, 1, curve: swift),
+      curve: Interval(wait / total, 1, curve: flow),
       child: child,
       builder: (_, t, child) => Opacity(
         opacity: t.clamp(0, 1),
-        child: Transform.translate(offset: Offset(0, 12 * (1 - t)), child: child),
+        child: Transform.translate(offset: Offset(0, 22 * (1 - t)), child: child),
       ),
     );
   }
@@ -55,7 +149,7 @@ class Rise extends StatelessWidget {
 /// Makes a tappable widget give way slightly under the finger.
 /// The child keeps handling its own taps.
 class Squish extends StatefulWidget {
-  const Squish({super.key, required this.child, this.scale = 0.98});
+  const Squish({super.key, required this.child, this.scale = 0.965});
   final Widget child;
   final double scale;
 
@@ -76,8 +170,8 @@ class _SquishState extends State<Squish> {
     onPointerCancel: (_) => _set(false),
     child: AnimatedScale(
       scale: _down && !stillMotion(context) ? widget.scale : 1,
-      duration: Duration(milliseconds: _down ? 80 : 200),
-      curve: Curves.easeOut,
+      duration: Duration(milliseconds: _down ? 120 : 460),
+      curve: _down ? Curves.easeOut : drift,
       child: widget.child,
     ),
   );
@@ -146,11 +240,14 @@ double waveAt(double t, int i, int n) {
 /// Opens a page by growing the button that was tapped into it, and shrinks it
 /// back into the button on close.
 class RevealRoute<T> extends PageRoute<T> {
-  RevealRoute({required this.from, required this.color, required this.builder}) : super(fullscreenDialog: true);
+  RevealRoute({required this.from, required this.radius, required this.color, required this.builder}) : super(fullscreenDialog: true);
 
   /// The button on screen. Null when something else opened the page; it then
   /// rises from the bottom edge.
   final Rect? from;
+
+  /// The button's corners.
+  final double radius;
 
   /// The button's colour.
   final Color color;
@@ -165,9 +262,9 @@ class RevealRoute<T> extends PageRoute<T> {
   @override
   bool get opaque => true;
   @override
-  Duration get transitionDuration => const Duration(milliseconds: 360);
+  Duration get transitionDuration => const Duration(milliseconds: 480);
   @override
-  Duration get reverseTransitionDuration => const Duration(milliseconds: 280);
+  Duration get reverseTransitionDuration => const Duration(milliseconds: 360);
 
   @override
   Widget buildPage(BuildContext context, Animation<double> animation, Animation<double> secondaryAnimation) =>
@@ -182,14 +279,18 @@ class RevealRoute<T> extends PageRoute<T> {
       builder: (context, child) {
         final t = Curves.easeInOutCubicEmphasized.transform(animation.value);
         // The same tree at every step, or the page would lose its state.
-        return ClipPath(
-          clipper: _GrowClip(t, from),
-          child: Stack(
-            fit: StackFit.passthrough,
-            children: [
-              child!,
-              IgnorePointer(child: ColoredBox(color: color.withValues(alpha: (1 - t * 2.5).clamp(0, 1)), child: const SizedBox.expand())),
-            ],
+        final shape = _Grow(t, from, radius);
+        return CustomPaint(
+          painter: _GrowShade(shape),
+          child: ClipPath(
+            clipper: _GrowClip(shape),
+            child: Stack(
+              fit: StackFit.passthrough,
+              children: [
+                child!,
+                IgnorePointer(child: ColoredBox(color: color.withValues(alpha: (1 - t * 2.5).clamp(0, 1)), child: const SizedBox.expand())),
+              ],
+            ),
           ),
         );
       },
@@ -197,57 +298,153 @@ class RevealRoute<T> extends PageRoute<T> {
   }
 }
 
-class _GrowClip extends CustomClipper<Path> {
-  const _GrowClip(this.t, this.from);
+/// The button on its way to being the whole page.
+class _Grow {
+  const _Grow(this.t, this.from, this.radius);
   final double t;
   final Rect? from;
+  final double radius;
+
+  RRect at(Size size) {
+    final page = Offset.zero & size;
+    if (t >= 1) return RRect.fromRectAndRadius(page, Radius.zero);
+    final start = from ?? Rect.fromLTWH(0, size.height, size.width, 0);
+    return RRect.fromRectAndRadius(Rect.lerp(start, page, t)!, Radius.circular(ui.lerpDouble(radius, 28, t)!));
+  }
+
+  bool differs(_Grow old) => old.t != t || old.from != from || old.radius != radius;
+}
+
+class _GrowClip extends CustomClipper<Path> {
+  const _GrowClip(this.shape);
+  final _Grow shape;
 
   @override
-  Path getClip(Size size) {
-    final page = Offset.zero & size;
-    if (t >= 1) return Path()..addRect(page);
-    final start = from ?? Rect.fromLTWH(0, size.height, size.width, 0);
-    return Path()..addRRect(RRect.fromRectAndRadius(Rect.lerp(start, page, t)!, Radius.circular(ui.lerpDouble(16, 28, t)!)));
+  Path getClip(Size size) => Path()..addRRect(shape.at(size));
+
+  @override
+  bool shouldReclip(_GrowClip old) => shape.differs(old.shape);
+}
+
+/// Dims the page underneath and lifts the growing one off it. Without this,
+/// two pages with the same background would meet in a hard cut.
+class _GrowShade extends CustomPainter {
+  const _GrowShade(this.shape);
+  final _Grow shape;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final t = shape.t;
+    if (t <= 0 || t >= 1) return;
+    canvas.drawRect(Offset.zero & size, Paint()..color = Colors.black.withValues(alpha: 0.6 * (t * 3).clamp(0, 1)));
+    canvas.drawRRect(
+      shape.at(size),
+      Paint()
+        ..color = Colors.black.withValues(alpha: 0.5)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 18),
+    );
   }
 
   @override
-  bool shouldReclip(_GrowClip old) => old.t != t || old.from != from;
+  bool shouldRepaint(_GrowShade old) => shape.differs(old.shape);
 }
 
-/// A page slides in a short way while it fades in; the one below moves aside a little.
+/// A page flows in from the right over the one below, which drifts aside and
+/// dims a little, so the two read as layers.
 class StackTransitions extends PageTransitionsBuilder {
   const StackTransitions();
 
   @override
-  Duration get transitionDuration => const Duration(milliseconds: 320);
+  Duration get transitionDuration => const Duration(milliseconds: 520);
 
   @override
-  Duration get reverseTransitionDuration => const Duration(milliseconds: 220);
+  Duration get reverseTransitionDuration => const Duration(milliseconds: 380);
 
   @override
   Widget buildTransitions<T>(PageRoute<T> route, BuildContext context, Animation<double> animation, Animation<double> secondaryAnimation, Widget child) {
     if (stillMotion(context)) return child;
-    final enter = CurvedAnimation(parent: animation, curve: swift, reverseCurve: Curves.easeInCubic);
-    final leave = CurvedAnimation(parent: secondaryAnimation, curve: swift, reverseCurve: Curves.easeInCubic);
-    return AnimatedBuilder(
-      animation: Listenable.merge([enter, leave]),
-      child: child,
-      builder: (context, child) => Transform.translate(
-        offset: Offset(MediaQuery.sizeOf(context).width * (0.22 * (1 - enter.value) - 0.08 * leave.value), 0),
-        child: Opacity(opacity: enter.value.clamp(0, 1), child: child),
-      ),
-    );
+    return _Layer(enter: animation, leave: secondaryAnimation, child: child);
   }
 }
 
+class _Layer extends StatefulWidget {
+  const _Layer({required this.enter, required this.leave, required this.child});
+  final Animation<double> enter;
+  final Animation<double> leave;
+  final Widget child;
+
+  @override
+  State<_Layer> createState() => _LayerState();
+}
+
+class _LayerState extends State<_Layer> {
+  late CurvedAnimation _enter, _leave;
+
+  // Flipped on the way back, so closing also sets off at once and ends softly.
+  void _bind() {
+    _enter = CurvedAnimation(parent: widget.enter, curve: flow, reverseCurve: flow.flipped);
+    _leave = CurvedAnimation(parent: widget.leave, curve: flow, reverseCurve: flow.flipped);
+  }
+
+  void _unbind() {
+    _enter.dispose();
+    _leave.dispose();
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _bind();
+  }
+
+  @override
+  void didUpdateWidget(_Layer old) {
+    super.didUpdateWidget(old);
+    if (old.enter == widget.enter && old.leave == widget.leave) return;
+    _unbind();
+    _bind();
+  }
+
+  @override
+  void dispose() {
+    _unbind();
+    super.dispose();
+  }
+
+  // Only transforms and one plain colour: nothing here needs a layer of its
+  // own, so it keeps up on slow phones too.
+  @override
+  Widget build(BuildContext context) => SlideTransition(
+    position: Tween(begin: Offset.zero, end: const Offset(-0.25, 0)).animate(_leave),
+    child: SlideTransition(
+      position: Tween(begin: const Offset(1, 0), end: Offset.zero).animate(_enter),
+      child: Stack(
+        fit: StackFit.passthrough,
+        children: [
+          RepaintBoundary(child: widget.child),
+          Positioned.fill(
+            child: IgnorePointer(
+              child: AnimatedBuilder(
+                animation: _leave,
+                builder: (_, _) => _leave.value == 0
+                    ? const SizedBox.shrink()
+                    : ColoredBox(color: Colors.black.withValues(alpha: 0.22 * _leave.value.clamp(0, 1))),
+              ),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
 /// Switches between tabs that stay alive. The new tab slides in from the side
-/// it sits on; tabs that aren't showing are neither painted nor animated.
+/// it sits on while the old one drifts off and fades; tabs that aren't showing are neither painted nor animated.
 class TabSlider extends StatefulWidget {
   const TabSlider({super.key, required this.index, required this.color, required this.children});
   final int index;
 
-  /// Page background, so the new tab covers the old one while it fades in.
-  /// If it is see-through the old tab fades out instead.
+  /// Behind each tab. See-through where the page has lights of its own.
   final Color color;
   final List<Widget> children;
 
@@ -256,7 +453,7 @@ class TabSlider extends StatefulWidget {
 }
 
 class _TabSliderState extends State<TabSlider> with SingleTickerProviderStateMixin {
-  late final _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 260), value: 1);
+  late final _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 480), value: 1);
   late int _from = widget.index;
 
   @override
@@ -277,7 +474,7 @@ class _TabSliderState extends State<TabSlider> with SingleTickerProviderStateMix
   Widget build(BuildContext context) => AnimatedBuilder(
     animation: _c,
     builder: (context, _) {
-      final t = swift.transform(_c.value), dir = widget.index >= _from ? 1 : -1;
+      final t = flow.transform(_c.value), dir = widget.index >= _from ? 1 : -1;
       return Stack(
         fit: StackFit.expand,
         children: [
@@ -294,8 +491,11 @@ class _TabSliderState extends State<TabSlider> with SingleTickerProviderStateMix
                     child: ExcludeFocus(
                       excluding: !current,
                       child: Transform.translate(
-                        offset: current ? Offset(dir * 28 * (1 - t), 0) : Offset.zero,
-                        child: Opacity(opacity: current ? t.clamp(0, 1) : (widget.color.a < 1 ? 1 - t.clamp(0, 1) : 1), child: Material(color: widget.color, child: tab)),
+                        offset: Offset(current ? dir * 64 * (1 - t) : -dir * 40 * t, 0),
+                        child: Opacity(
+                          // One after the other, so two pages of text never show through each other.
+                          opacity: (current ? (t - 0.3) / 0.7 : 1 - t / 0.3).clamp(0, 1),
+                          child: Material(color: widget.color, child: tab)),
                       ),
                     ),
                   ),
@@ -307,15 +507,16 @@ class _TabSliderState extends State<TabSlider> with SingleTickerProviderStateMix
   );
 }
 
-/// Changes the theme with a cross-fade: a picture of the old look fades out
-/// on top of the new one.
+/// Changes the theme like a drop falling into water: the new look spreads in a
+/// circle with a soft rim from where the user tapped, under a picture of the
+/// old one.
 class ThemeReveal extends StatefulWidget {
   const ThemeReveal({super.key, required this.child});
   final Widget child;
 
   static void run(BuildContext context, VoidCallback change) {
     final state = context.findAncestorStateOfType<_ThemeRevealState>();
-    state == null || stillMotion(context) ? change() : state._start(change);
+    state == null || stillMotion(context) ? change() : state._start(context, change);
   }
 
   @override
@@ -324,13 +525,16 @@ class ThemeReveal extends StatefulWidget {
 
 class _ThemeRevealState extends State<ThemeReveal> with SingleTickerProviderStateMixin {
   final _key = GlobalKey();
-  late final _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 280))
+  late final _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 720))
     ..addStatusListener((s) {
       if (s == AnimationStatus.completed) _clear();
     });
   ui.Image? _old;
+  Offset _drop = Offset.zero;
 
-  void _start(VoidCallback change) {
+  void _start(BuildContext from, VoidCallback change) {
+    final box = from.findRenderObject(), mine = context.findRenderObject();
+    if (box is RenderBox && mine is RenderBox) _drop = mine.globalToLocal(box.localToGlobal(box.size.center(Offset.zero)));
     final boundary = _key.currentContext?.findRenderObject() as RenderRepaintBoundary?;
     ui.Image? picture;
     try {
@@ -365,9 +569,47 @@ class _ThemeRevealState extends State<ThemeReveal> with SingleTickerProviderStat
       if (_old != null)
         Positioned.fill(
           child: IgnorePointer(
-            child: RawImage(image: _old, fit: BoxFit.fill, opacity: ReverseAnimation(CurvedAnimation(parent: _c, curve: Curves.easeOut))),
+            child: CustomPaint(painter: _RipplePainter(_old!, _drop, _c)),
           ),
         ),
     ],
   );
+}
+
+/// The old look with a growing hole around [drop].
+class _RipplePainter extends CustomPainter {
+  _RipplePainter(this.old, this.drop, this.progress) : super(repaint: progress);
+  final ui.Image old;
+  final Offset drop;
+  final Animation<double> progress;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final t = Curves.fastOutSlowIn.transform(progress.value);
+    final reach = [Offset.zero, size.topRight(Offset.zero), size.bottomLeft(Offset.zero), size.bottomRight(Offset.zero)]
+        .map((c) => (c - drop).distance)
+        .reduce(math.max);
+    const rim = 90.0;
+    final radius = (reach + rim) * t;
+    final page = Offset.zero & size;
+    canvas.saveLayer(page, Paint());
+    canvas.drawImageRect(old, Offset.zero & Size(old.width.toDouble(), old.height.toDouble()), page, Paint());
+    if (radius > 0) {
+      final hole = Rect.fromCircle(center: drop, radius: radius);
+      canvas.drawCircle(
+        drop,
+        radius,
+        Paint()
+          ..blendMode = BlendMode.dstOut
+          ..shader = RadialGradient(
+            colors: const [Colors.black, Colors.black, Colors.transparent],
+            stops: [0, math.max(0, 1 - rim / radius), 1],
+          ).createShader(hole),
+      );
+    }
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_RipplePainter o) => o.old != old || o.drop != drop;
 }

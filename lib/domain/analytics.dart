@@ -150,6 +150,19 @@ List<CategoryTotal> categoryTotals(List<Expense> items) {
   ]..sort((a, b) => b.total.compareTo(a.total));
 }
 
+/// [shares] as whole percentages that add up like the shares do. Rounded one
+/// by one, 56 + 27 + 11 + 7 would read as 101%.
+List<int> wholePercents(List<double> shares) {
+  final exact = [for (final s in shares) s * 100];
+  final out = [for (final e in exact) e.floor()];
+  final missing = exact.fold(0.0, (a, b) => a + b).round() - out.fold<int>(0, (a, b) => a + b);
+  final order = [for (var i = 0; i < out.length; i++) i]..sort((a, b) => (exact[b] - out[b]).compareTo(exact[a] - out[a]));
+  for (final i in order.take(missing)) {
+    out[i]++;
+  }
+  return out;
+}
+
 /// Totals per ISO weekday, index 0 = Monday.
 List<int> weekdayTotals(List<Expense> items) {
   final out = List.filled(7, 0);

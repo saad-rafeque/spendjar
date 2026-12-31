@@ -25,6 +25,7 @@ Future<void> openExpenseForm(BuildContext context, {Expense? expense, String? ca
   await Navigator.of(context, rootNavigator: true).push(
     RevealRoute(
       from: from is RenderBox && from.size.longestSide < 100 ? from.localToGlobal(Offset.zero) & from.size : null,
+      radius: context.palette.glass ? 28 : 16,
       color: context.palette.accent,
       builder: (_) => ExpenseForm(expense: expense, categoryId: categoryId),
     ),
