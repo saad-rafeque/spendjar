@@ -9,10 +9,17 @@
         android:id="@+id/add"
         android:layout_width="50dp"
         android:layout_height="50dp"
-        android:background="@drawable/widget_add"
         android:contentDescription="Add expense">
 
         <ImageView
+            android:id="@+id/add_bg"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:importantForAccessibility="no"
+            android:src="@drawable/widget_add" />
+
+        <ImageView
+            android:id="@+id/plus"
             android:layout_width="24dp"
             android:layout_height="24dp"
             android:layout_gravity="center"
@@ -45,7 +52,7 @@
                 android:ellipsize="end"
                 android:singleLine="true"
                 android:text="Last 7 days"
-                android:textColor="#A2A9AB"
+                android:textColor="#DEDAE0"
                 android:textSize="11sp" />
 
             <TextView

@@ -34,7 +34,17 @@ class _SceneViewState extends State<SceneView> with SingleTickerProviderStateMix
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (stillMotion(context)) {
+    _run();
+  }
+
+  @override
+  void didUpdateWidget(SceneView old) {
+    super.didUpdateWidget(old);
+    _run();
+  }
+
+  void _run() {
+    if (stillMotion(context) || !widget.palette.moving) {
       _c.stop();
     } else if (!_c.isAnimating) {
       _c.repeat();
@@ -48,9 +58,9 @@ class _SceneViewState extends State<SceneView> with SingleTickerProviderStateMix
   }
 
   /// The eclipse is the brightest and stands behind the total.
-  double get _veil => switch (widget.palette.scene) { 'eclipse' => 0.5, 'aurora' => 0.34, _ => 0.26 };
+  double get _veil => switch (widget.palette.scene) { 'eclipse' => 0.62, 'aurora' => 0.46, _ => 0.38 };
 
-  static final _breath = Animatable.fromCallback((t) => 0.4 + 0.4 * math.sin(t * 2 * math.pi * 10));
+  static final _breath = Animatable.fromCallback((t) => 0.35 + 0.25 * math.sin(t * 2 * math.pi * 10));
   static final _still = ValueNotifier(0.0);
 
   @override
@@ -95,7 +105,7 @@ class _SceneViewState extends State<SceneView> with SingleTickerProviderStateMix
                       ),
                     ),
                     // Darker once the page is scrolled, so text stays easy to read.
-                    ColoredBox(color: p.bg.withValues(alpha: _veil + 0.36 * (down / 260).clamp(0, 1))),
+                    ColoredBox(color: p.bg.withValues(alpha: _veil + 0.26 * (down / 260).clamp(0, 1))),
                   ],
                 );
               },

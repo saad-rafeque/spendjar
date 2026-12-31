@@ -127,6 +127,61 @@ class Entrance extends StatelessWidget {
   );
 }
 
+/// Runs [builder] from 0 to 1 when it scrolls into view, and again each time
+/// its tab is opened, so charts draw themselves in front of the user.
+class Reveal extends StatefulWidget {
+  const Reveal({super.key, required this.builder, this.duration = const Duration(milliseconds: 900), this.curve = Curves.linear});
+  final Duration duration;
+  final Curve curve;
+  final Widget Function(BuildContext context, double t) builder;
+
+  @override
+  State<Reveal> createState() => _RevealState();
+}
+
+class _RevealState extends State<Reveal> with SingleTickerProviderStateMixin {
+  late final _c = AnimationController(vsync: this, duration: widget.duration);
+  ScrollPosition? _scroll;
+  bool? _shown;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final scroll = Scrollable.maybeOf(context)?.position;
+    if (scroll != _scroll) {
+      _scroll?.removeListener(_look);
+      _scroll = scroll?..addListener(_look);
+    }
+    final shown = TickerMode.valuesOf(context).enabled;
+    if (stillMotion(context)) {
+      _c.value = 1;
+    } else if (shown != _shown && shown) {
+      _c.value = 0;
+      WidgetsBinding.instance.addPostFrameCallback((_) => _look());
+    }
+    _shown = shown;
+  }
+
+  /// Starts once a third of it is on screen.
+  void _look() {
+    if (!mounted || _c.value > 0 || _c.isAnimating || !(_shown ?? false)) return;
+    final box = context.findRenderObject();
+    if (box is! RenderBox || !box.hasSize) return;
+    final top = box.localToGlobal(Offset.zero).dy;
+    if (top + box.size.height / 3 < MediaQuery.sizeOf(context).height && top + box.size.height > 0) _c.forward();
+  }
+
+  @override
+  void dispose() {
+    _scroll?.removeListener(_look);
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(animation: _c, builder: (context, _) => widget.builder(context, widget.curve.transform(_c.value)));
+}
+
 /// Slides a widget up into place when it first appears. [order] staggers a
 /// group; it is capped so long lists never feel slow.
 class Rise extends StatelessWidget {

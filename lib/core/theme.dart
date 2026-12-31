@@ -34,6 +34,7 @@ class Palette extends ThemeExtension<Palette> {
     required this.dark,
     this.glow = const [],
     this.scene,
+    this.moving = true,
     Color? chart2,
   }) : chart2 = chart2 ?? chart;
 
@@ -46,6 +47,9 @@ class Palette extends ThemeExtension<Palette> {
 
   /// Name of the artwork behind every page, in the scene themes.
   final String? scene;
+
+  /// Whether the scene moves.
+  final bool moving;
 
   /// Where the chart colour runs to at the top of bars and the end of lines.
   final Color chart2;
@@ -321,6 +325,31 @@ class Palette extends ThemeExtension<Palette> {
     );
   }
 
+  /// This look with the user's own choices: an [own] accent colour, and how
+  /// solid cards are ([fill]) where something shows through them.
+  Palette tuned({int? own, double? fill, bool moving = true}) {
+    if (own == null && (fill == null || !glass) && moving == this.moving) return this;
+    // Lighter or darker until it reads as text on the page and on cards.
+    Color readable(Color c) {
+      final under = [bg, Color.alphaBlend(card, bg)];
+      for (var i = 0; i < 20 && under.any((u) => contrast(c, u) < 4.6); i++) {
+        c = Color.lerp(c, dark ? Colors.white : Colors.black, 0.12)!;
+      }
+      return c;
+    }
+
+    final a = own == null ? null : Color(own);
+    final read = a == null ? null : readable(a);
+    final on = a == null ? null : (contrast(Colors.white, a) >= 4.5 ? Colors.white : const Color(0xFF101010));
+    return Palette(
+      bg: bg, card: fill == null || !glass ? card : card.withValues(alpha: fill), sheet: sheet, cardBorder: cardBorder, hairline: hairline, //
+      field: field, text: text, textMuted: textMuted, textFaint: textFaint, accent: a ?? accent, onAccent: on ?? onAccent, //
+      accentText: read ?? accentText, chart: read ?? chart, chart2: read == null ? chart2 : Color.lerp(read, dark ? Colors.white : Colors.black, 0.45)!, //
+      chartMuted: read?.withValues(alpha: 0.25) ?? chartMuted, danger: danger, up: up, down: down, toast: toast, dark: dark, glow: glow, scene: scene, moving: moving,
+      scheme: read == null ? scheme : scheme.copyWith(primary: read, onPrimary: dark ? const Color(0xFF101010) : Colors.white, secondary: read, inversePrimary: dark ? read : null),
+    );
+  }
+
   /// [wallpaper] is the phone's own colour, when it has one. Without it the
   /// wallpaper theme looks like the default.
   factory Palette.of(ColorTheme theme, Brightness brightness, {int? wallpaper}) {
@@ -344,6 +373,12 @@ extension PaletteX on BuildContext {
 }
 
 const _tabular = [FontFeature.tabularFigures()];
+
+/// WCAG contrast between two opaque colours.
+double contrast(Color a, Color b) {
+  final x = a.computeLuminance() + 0.05, y = b.computeLuminance() + 0.05;
+  return x > y ? x / y : y / x;
+}
 
 /// Status and navigation bar icons that stay visible on [Palette.bg].
 SystemUiOverlayStyle overlayStyle(Palette p) => (p.dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark).copyWith(

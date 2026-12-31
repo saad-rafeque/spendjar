@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show HapticFeedback;
 
 import '../core/format.dart';
 import '../core/theme.dart';
@@ -22,6 +23,14 @@ double niceMax(double v, {int lines = 3}) {
 }
 
 Duration _anim(BuildContext c) => MediaQuery.disableAnimationsOf(c) ? Duration.zero : const Duration(milliseconds: 380);
+
+int? _ticked;
+
+/// A light tap in the hand for each new point the finger passes.
+void _tick(int? index) {
+  if (index != null && index != _ticked) HapticFeedback.selectionClick();
+  _ticked = index;
+}
 
 Color _tipBg(Palette p) => p.toast;
 const _tipTitle = TextStyle(fontFamily: 'Inter', fontSize: 12, color: Color(0xFFB9BDB1), fontWeight: FontWeight.w500);
@@ -107,7 +116,7 @@ class Bars extends StatelessWidget {
       label: 'Bar chart. ${[for (var i = 0; i < values.length; i++) if (values[i] > 0) '${tipTitles[i]}: ${fmt.money(values[i])}'].join('; ')}',
       child: SizedBox(
         height: height,
-        child: Entrance(duration: const Duration(milliseconds: 700), builder: (context, t, _) => BarChart(
+        child: Reveal(duration: const Duration(milliseconds: 700), builder: (context, t) => BarChart(
           duration: t < 1 ? Duration.zero : _anim(context),
           BarChartData(
             maxY: maxY,
@@ -116,6 +125,7 @@ class Bars extends StatelessWidget {
             borderData: FlBorderData(show: false),
             titlesData: _titles(context, bottom: axisLabels, interval: interval, right: axis),
             barTouchData: BarTouchData(
+              touchCallback: (_, r) => _tick(r?.spot?.touchedBarGroupIndex),
               touchTooltipData: BarTouchTooltipData(
                 getTooltipColor: (_) => _tipBg(p),
                 tooltipBorderRadius: BorderRadius.circular(10),
@@ -191,7 +201,7 @@ class Lines extends StatelessWidget {
       label: 'Line chart of ${series.map((s) => s.name).join(', ')} over ${tipTitles.first} to ${tipTitles.last}.',
       child: SizedBox(
         height: height,
-        child: Entrance(duration: const Duration(milliseconds: 1500), curve: Curves.easeInOutCubic, builder: (context, t, _) => LineChart(
+        child: Reveal(duration: const Duration(milliseconds: 1500), curve: Curves.easeInOutCubic, builder: (context, t) => LineChart(
           duration: t < 1 ? Duration.zero : _anim(context),
           LineChartData(
             minY: 0,
@@ -202,6 +212,7 @@ class Lines extends StatelessWidget {
             borderData: FlBorderData(show: false),
             titlesData: _titles(context, bottom: axisLabels, interval: interval),
             lineTouchData: LineTouchData(
+              touchCallback: (_, r) => _tick(r?.lineBarSpots?.firstOrNull?.spotIndex),
               getTouchedSpotIndicator: (bar, idx) => [
                 for (final _ in idx)
                   TouchedSpotIndicatorData(
@@ -433,7 +444,7 @@ class _CategoryBreakdownState extends State<CategoryBreakdown> {
       SizedBox(
         height: 200,
         child: Stack(alignment: Alignment.center, children: [
-          Entrance(duration: const Duration(milliseconds: 1200), curve: flow, builder: (context, t, _) => PieChart(
+          Reveal(duration: const Duration(milliseconds: 1200), curve: flow, builder: (context, t) => PieChart(
             duration: t < 1 ? Duration.zero : _anim(context),
             PieChartData(
               startDegreeOffset: -90 - 120 * (1 - t),

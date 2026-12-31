@@ -16,6 +16,7 @@ import '../services/updater.dart';
 import '../state/app_state.dart';
 import 'budgets.dart';
 import 'drive_sheet.dart';
+import 'customise.dart';
 import 'motion.dart';
 import 'udhaar.dart';
 import 'update_sheet.dart';
@@ -57,6 +58,12 @@ class SettingsScreen extends StatelessWidget {
           ),
         ],
         const SectionLabel('Appearance'),
+        if (p.scene != null)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: gutter),
+            child: Text('${s.colorTheme.label} is always dark.', style: context.text.bodySmall),
+          )
+        else
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: gutter),
           child: Segmented(
@@ -73,12 +80,36 @@ class SettingsScreen extends StatelessWidget {
         const SizedBox(height: 14),
         ValueListenableBuilder(
           valueListenable: Native.wallpaperSeed,
-          builder: (context, wallpaper, _) => _ThemePicker(
+          builder: (context, wallpaper, _) => ThemePicker(
             selected: s.colorTheme,
             wallpaper: wallpaper,
             onSelected: (swatch, c) => ThemeReveal.run(swatch, () => app.updateSettings(s.copyWith(colorTheme: c))),
           ),
         ),
+        const AccentPicker(),
+        if (p.glass) const CardFillSlider(),
+        if (p.scene != null)
+          SwitchListTile(
+            contentPadding: const EdgeInsets.symmetric(horizontal: gutter),
+            secondary: Icon(LucideIcons.orbit, color: p.textMuted, size: 20),
+            title: Text('Moving background', style: context.text.bodyLarge),
+            subtitle: Text('Off saves some battery.', style: context.text.bodySmall),
+            value: s.movingScene,
+            onChanged: (on) => app.updateSettings(s.copyWith(movingScene: on)),
+          ),
+        _Row(
+          icon: LucideIcons.layoutList,
+          title: 'Home cards',
+          value: s.hiddenCards.isEmpty ? 'All shown' : '${s.hiddenCards.length} hidden',
+          onTap: () => openPage(context, const HomeCardsScreen()),
+        ),
+        if (Platform.isAndroid)
+          _Row(
+            icon: LucideIcons.layoutGrid,
+            title: 'Widgets',
+            value: s.widgetTheme?.label ?? 'Same as the app',
+            onTap: () => openPage(context, const WidgetLookScreen()),
+          ),
         const SectionLabel('Currency'),
         _Row(
           icon: LucideIcons.coins,
@@ -564,8 +595,8 @@ class _Row extends StatelessWidget {
 
 /// Colour themes as swatches; tap to apply. The wallpaper theme is listed only
 /// when the phone provides a colour (Android 12+).
-class _ThemePicker extends StatelessWidget {
-  const _ThemePicker({required this.selected, required this.wallpaper, required this.onSelected});
+class ThemePicker extends StatelessWidget {
+  const ThemePicker({super.key, required this.selected, required this.wallpaper, required this.onSelected});
   final ColorTheme selected;
   final int? wallpaper;
   final void Function(BuildContext swatch, ColorTheme theme) onSelected;

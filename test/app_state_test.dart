@@ -308,7 +308,7 @@ void main() {
     expect((on(2)['monthName'], on(2)['budget']['left']), ('January', 'Rs. 2,000'));
     expect(on(2)['categories'], isEmpty);
     await app.updateSettings(app.settings.copyWith(appLock: true));
-    expect(app.widgetData(at), {'locked': true});
+    expect(app.widgetData(at).keys, unorderedEquals(['locked', 'look']));
   });
 
   test('widget data rolls over to the next day, week and month by itself', () async {

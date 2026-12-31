@@ -74,8 +74,9 @@ class MainActivity : FlutterActivity() {
                             result.success(null)
                         }
                         "updateWidget" -> {
-                            ExpenseWidget.save(this@MainActivity, call.arguments as String)
-                            result.success(null)
+                            // Draws pictures: not on the thread that draws the app.
+                            val json = call.arguments as String
+                            inBackground { ExpenseWidget.save(applicationContext, json); null }
                         }
                         "pickFolder" -> {
                             pendingFolder?.success(null) // a second tap replaces the first request

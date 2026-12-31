@@ -8,8 +8,10 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.RectF
+import android.graphics.Shader
 import android.net.Uri
 import android.os.Bundle
 import android.view.View
@@ -72,6 +74,10 @@ class ExpenseWidget : AppWidgetProvider() {
             // Portrait width in dp; 0 until the launcher reports it.
             val widthDp = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH).takeIf { it > 0 } ?: 330
             val v = RemoteViews(ctx.packageName, if (big) R.layout.widget_large else R.layout.widget_small)
+            val look = WidgetLook(ctx, data)
+            look.background(v, WidgetSize(mgr, id, 330, 80))
+            v.setInt(R.id.add_bg, "setColorFilter", look.accent)
+            v.setInt(R.id.plus, "setColorFilter", look.onAccent)
 
             v.setOnClickPendingIntent(R.id.add, open(ctx, "lifesync://add", 0))
             v.setOnClickPendingIntent(R.id.chart, open(ctx, "lifesync://home", 1))
@@ -89,7 +95,7 @@ class ExpenseWidget : AppWidgetProvider() {
             )
             v.setTextViewText(R.id.week_total, totals.optString("weekTotal", ""))
             // Chart width = widget - padding 2x10 - "+" 50 - gap 8 - tile padding 2x10.
-            v.setImageViewBitmap(R.id.bars, bars(ctx, days, widthDp - 98))
+            v.setImageViewBitmap(R.id.bars, bars(ctx, look, days, widthDp - 98))
 
             if (big) {
                 v.setTextViewText(R.id.today, totals.optString("today", if (locked) HIDDEN else "–"))
@@ -121,8 +127,8 @@ class ExpenseWidget : AppWidgetProvider() {
             return days.optJSONObject(days.length() - 1) ?: data
         }
 
-        /** 7 bars, oldest first, 4dp apart, 18dp tall; today in green. */
-        private fun bars(ctx: Context, days: LongArray, widthDp: Int): Bitmap {
+        /** 7 bars, oldest first, 4dp apart, 18dp tall; today at full strength. */
+        private fun bars(ctx: Context, look: WidgetLook, days: LongArray, widthDp: Int): Bitmap {
             val d = ctx.resources.displayMetrics.density
             val w = (widthDp.coerceAtLeast(60) * d).toInt()
             val h = (18 * d).toInt()
@@ -135,11 +141,12 @@ class ExpenseWidget : AppWidgetProvider() {
             days.forEachIndexed { i, v ->
                 // 3dp stub for empty days; otherwise scaled to the week's biggest day.
                 val bh = if (max == null || v == 0L) 3 * d else maxOf(3 * d, h * v.toFloat() / max)
-                paint.color = when {
-                    max == null -> 0xFF33393C.toInt()
-                    i == 6 -> 0xFF5DB596.toInt()
-                    else -> 0xFF566064.toInt()
+                val (low, high) = when {
+                    max == null -> 0x40FFFFFF to 0x40FFFFFF
+                    i == 6 -> look.chart to look.chart2
+                    else -> WidgetLook.fade(look.chart, 0x59) to WidgetLook.fade(look.chart, 0xCC)
                 }
+                paint.shader = LinearGradient(0f, h.toFloat(), 0f, h - bh, low, high, Shader.TileMode.CLAMP)
                 val x = i * (bw + gap)
                 canvas.drawRoundRect(RectF(x, h - bh, x + bw, h.toFloat()), 2 * d, 2 * d, paint)
             }

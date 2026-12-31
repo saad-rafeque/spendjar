@@ -38,7 +38,7 @@ class ExpenseApp extends StatelessWidget {
   }
 
   Widget _app(Settings settings, int? wallpaper) {
-    Palette palette(Brightness b) => Palette.of(settings.colorTheme, b, wallpaper: wallpaper);
+    Palette palette(Brightness b) => Palette.of(settings.colorTheme, b, wallpaper: wallpaper).tuned(own: settings.accent, fill: settings.cardFill, moving: settings.movingScene);
     return MaterialApp(
       title: appName,
       debugShowCheckedModeBanner: false,

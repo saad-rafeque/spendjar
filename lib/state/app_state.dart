@@ -1,10 +1,11 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
 
 import '../core/format.dart';
+import '../core/theme.dart' show Palette;
 import '../data/models.dart';
 import '../data/repository.dart';
 import '../data/settings_store.dart';
@@ -448,13 +449,31 @@ class AppState extends ChangeNotifier {
   /// will read on each of the next [_widgetDays] days, so the widget rolls
   /// over at midnight without the app being opened. With app lock on the
   /// widgets get no amounts at all.
-  Map<String, Object> widgetData(DateTime now) => settings.appLock ? {'locked': true} : {
+  Map<String, Object> widgetData(DateTime now) => settings.appLock ? {'locked': true, 'look': _widgetLook()} : {
+    'look': _widgetLook(),
     'days': [
       for (var ahead = 0; ahead < _widgetDays; ahead++)
         if (addDays(now, ahead) case final day) {'date': _isoDay(day), ..._widgetTotals(day)},
     ],
     'recent': [for (final e in expenses.take(3)) '${e.title} · ${fmt.money(e.amount)}'],
   };
+
+  /// Colours of the widgets. They sit on a wallpaper, so they always use the
+  /// dark version of a theme.
+  Map<String, Object> _widgetLook() {
+    final own = settings.widgetTheme;
+    final p = Palette.of(own ?? settings.colorTheme, Brightness.dark, wallpaper: Native.wallpaperSeed.value).tuned(own: own == null ? settings.accent : null);
+    return {
+      'scene': ?p.scene,
+      'glow': [for (final c in p.glow.isEmpty ? [p.card, p.bg] : p.glow) c.toARGB32()],
+      'bg': p.bg.toARGB32(),
+      'accent': p.accent.toARGB32(),
+      'onAccent': p.onAccent.toARGB32(),
+      'chart': p.chart.toARGB32(),
+      'chart2': p.chart2.toARGB32(),
+      'fill': settings.widgetFill,
+    };
+  }
 
   /// After this many days without opening the app, week and month are both zero.
   static const _widgetDays = 32;
@@ -465,25 +484,31 @@ class AppState extends ChangeNotifier {
     final month = inPeriod(expenses, Period.month(day));
     final total = totalOf(month);
     final cats = categoryTotals(month);
-    // Four rows fit; a fifth category and the ones after it share the last row.
-    final shown = cats.length > 4 ? 3 : cats.length;
-    final limit = totalBudget?.amount;
-    final week = [for (final d in dailyTotals(expenses, Period.lastDays(7, day))) d.total];
-    return {
-      'today': fmt.money(week.last),
-      'month': fmt.money(total),
-      'monthName': fmt.monthName(day),
-      'categories': [
+    // What doesn't fit in [rows] shares the last one.
+    List<Map<String, Object>> split(int rows) {
+      final shown = cats.length > rows ? rows - 1 : cats.length;
+      return [
         for (final c in cats.take(shown))
           {'name': categoryName(c.categoryId), 'color': category(c.categoryId).color, 'amount': fmt.money(c.total), 'share': c.share},
         if (shown < cats.length)
           {
             'name': 'Rest',
             'color': 0xFF8A93A8,
-            'amount': fmt.money(cats.skip(shown).fold(0, (s, c) => s + c.total)),
-            'share': cats.skip(shown).fold(0.0, (s, c) => s + c.share),
+            'amount': fmt.money(cats.skip(shown).fold<int>(0, (s, c) => s + c.total)),
+            'share': cats.skip(shown).fold<double>(0, (s, c) => s + c.share),
           },
-      ],
+      ];
+    }
+
+    final limit = totalBudget?.amount;
+    final left = limit == null ? 0 : limit - total, daysLeft = daysBetween(day, Period.month(day).end);
+    final week = [for (final d in dailyTotals(expenses, Period.lastDays(7, day))) d.total];
+    return {
+      'today': fmt.money(week.last),
+      'month': fmt.money(total),
+      'monthName': fmt.monthName(day),
+      'categories': split(4),
+      if (cats.length > 4) 'more': split(7), // for a taller widget
       if (limit != null)
         'budget': {
           'left': fmt.money((limit - total).abs()),
@@ -492,6 +517,8 @@ class AppState extends ChangeNotifier {
           'limit': fmt.money(limit),
           'share': total / limit,
         },
+      if (left > 0) 'perDay': fmt.money(left ~/ daysLeft),
+      'line': [for (final d in dailyTotals(expenses, Period.lastDays(14, day))) d.total],
       'week': week,
       'weekTotal': fmt.money(week.fold(0, (a, b) => a + b)),
     };

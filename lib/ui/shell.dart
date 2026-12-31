@@ -336,14 +336,16 @@ class _NavItem extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 3),
-              Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.fade,
-                softWrap: false,
-                // Like Material's own navigation bar: the label can't grow with the bar's fixed height.
-                textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.15),
-                style: context.text.labelSmall!.copyWith(fontSize: 11, color: color, fontWeight: selected ? FontWeight.w600 : FontWeight.w500),
+              // Shrinks before it would lose a letter.
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  // Like Material's own navigation bar: the label can't grow with the bar's fixed height.
+                  textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.15),
+                  style: context.text.labelSmall!.copyWith(fontSize: 11, color: color, fontWeight: selected ? FontWeight.w600 : FontWeight.w500),
+                ),
               ),
             ]),
           ),
