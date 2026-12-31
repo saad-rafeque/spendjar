@@ -23,7 +23,10 @@ class _DriveSheetState extends State<_DriveSheet> {
   Future<void> _signIn({bool again = false}) async {
     setState(() => _error = null);
     try {
-      await AppScope.read(context).drive.signIn(again: again);
+      final app = AppScope.read(context);
+      await app.drive.signIn(again: again);
+      // On the first screen the restored records come next.
+      if (mounted && !app.settings.onboarded && app.drive.problem == null && app.hasRecords) Navigator.pop(context);
     } on DriveCancelled {
       // The user changed their mind.
     } on DriveProblem catch (e) {

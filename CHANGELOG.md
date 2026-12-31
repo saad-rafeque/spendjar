@@ -15,6 +15,7 @@ Version numbers go major.minor.patch.
 
 ### Changed
 
+- The first screen always shows how to get your records back, and opens them right after you sign in or restore.
 - Credits name Abdul Wahab as the maker, with Saad as collaborator.
 - *Check for updates* is now a button at the top of Settings.
 - The bottom bar is a floating pane of glass in every theme, and its marker flows like a drop to the tab you choose. Touching a row lights it softly instead of filling a box.
