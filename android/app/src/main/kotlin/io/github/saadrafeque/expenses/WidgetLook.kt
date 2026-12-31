@@ -17,6 +17,7 @@ import android.graphics.Shader
 import android.util.Log
 import android.widget.RemoteViews
 import org.json.JSONObject
+import java.lang.ref.SoftReference
 
 /** Size of a widget as it stands on the home screen in portrait, in dp. */
 class WidgetSize(mgr: AppWidgetManager, id: Int, defaultWidth: Int, defaultHeight: Int) {
@@ -128,17 +129,18 @@ class WidgetLook(private val ctx: Context, data: JSONObject) {
     companion object {
         fun fade(color: Int, alpha: Int) = (color and 0xFFFFFF) or (alpha shl 24)
 
-        private var kept: Pair<String, Bitmap>? = null
+        // Given back when the phone needs the memory.
+        private var kept: SoftReference<Pair<String, Bitmap>>? = null
 
         /** The app's artwork at half size; null for themes without one. */
         @Synchronized
         private fun picture(ctx: Context, scene: String): Bitmap? {
             if (scene.isEmpty()) return null
-            kept?.let { if (it.first == scene) return it.second }
+            kept?.get()?.let { if (it.first == scene) return it.second }
             return try {
                 ctx.assets.open("flutter_assets/assets/scenes/$scene.webp").use {
-                    BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = 2 })
-                }?.also { kept = scene to it }
+                    BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = 2; inPreferredConfig = Bitmap.Config.RGB_565 })
+                }?.also { kept = SoftReference(scene to it) }
             } catch (e: Exception) {
                 Log.w("Widget", "no picture for $scene", e)
                 null

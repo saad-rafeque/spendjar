@@ -27,7 +27,7 @@ class SceneView extends StatefulWidget {
   final Palette palette;
 
   /// How long the scene keeps moving after the last touch.
-  static const restAfter = Duration(seconds: 20);
+  static const restAfter = Duration(seconds: 6);
 
   @override
   State<SceneView> createState() => _SceneViewState();
@@ -46,11 +46,22 @@ class _SceneViewState extends State<SceneView> with SingleTickerProviderStateMix
   /// Time shown since the last touch.
   Duration _idle = Duration.zero;
 
-  static const _step = Duration(milliseconds: 42);
+  static const _step = Duration(milliseconds: 66);
+
+  /// The two pictures, at no more pixels than a soft picture needs: together
+  /// about 6 MB of memory instead of 13.
+  late ImageProvider _art, _light;
+
+  void _load() {
+    final name = 'assets/scenes/${widget.palette.scene}';
+    _art = ResizeImage(AssetImage('$name.webp'), width: 880);
+    _light = ResizeImage(AssetImage('${name}_glow.webp'), width: 300);
+  }
 
   @override
   void initState() {
     super.initState();
+    _load();
     _life;
     GestureBinding.instance.pointerRouter.addGlobalRoute(_onTouch);
   }
@@ -69,6 +80,12 @@ class _SceneViewState extends State<SceneView> with SingleTickerProviderStateMix
   @override
   void didUpdateWidget(SceneView old) {
     super.didUpdateWidget(old);
+    if (old.palette.scene != widget.palette.scene) {
+      // Only the scene in use stays in memory.
+      _art.evict();
+      _light.evict();
+      _load();
+    }
     _run();
   }
 
@@ -128,9 +145,9 @@ class _SceneViewState extends State<SceneView> with SingleTickerProviderStateMix
             child: Stack(
               fit: StackFit.expand,
               children: [
-                Image.asset('assets/scenes/${p.scene}.webp', fit: BoxFit.fill, gaplessPlayback: true),
-                Image.asset(
-                  'assets/scenes/${p.scene}_glow.webp',
+                Image(image: _art, fit: BoxFit.fill, gaplessPlayback: true),
+                Image(
+                  image: _light,
                   fit: BoxFit.fill,
                   gaplessPlayback: true,
                   opacity: _c.drive(_breath),

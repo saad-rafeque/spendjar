@@ -6,7 +6,7 @@ Version numbers go major.minor.patch.
 
 ### Added
 
-- Four strong dark themes that move: Magma, Eclipse, Aurora and Frost. The scene drifts, glows and shifts as you change tabs, rests 20 seconds after your last touch to save battery, and can be set to stand still.
+- Four strong dark themes that move: Magma, Eclipse, Aurora and Frost. The scene drifts, glows and shifts as you change tabs, rests 6 seconds after your last touch to save battery, and can be set to stand still.
 - Your own accent colour in any theme, and a slider for how see-through cards are.
 - *Home cards*: put the cards of Home in your own order, or hide some.
 - Widgets have their own theme and a see-through slider. The month's total now takes turns with today and the last 7 days over a small chart, and bigger widgets show more.

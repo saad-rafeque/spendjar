@@ -538,7 +538,7 @@ class Panel extends StatelessWidget {
     final pane = CustomPaint(
       foregroundPainter: _GlassEdge(p.glass ? p.cardBorder : p.text.withValues(alpha: p.dark ? 0.26 : 0.14), corners),
       child: Material(
-        color: seeThrough ? p.sheet.withValues(alpha: 0.74) : (strong ? p.sheet : p.card),
+        color: p.scene != null && strong ? p.sheet.withValues(alpha: 0.95) : seeThrough ? p.sheet.withValues(alpha: 0.74) : (strong ? p.sheet : p.card),
         borderRadius: corners,
         clipBehavior: Clip.antiAlias,
         child: Padding(padding: padding, child: child),
@@ -546,7 +546,8 @@ class Panel extends StatelessWidget {
     );
     // Cards lie on the smooth page background, where a blur would cost time
     // and change nothing.
-    if (!strong) return pane;
+    // Over a scene it would run again with every step of the scene.
+    if (!strong || p.scene != null) return pane;
     return ClipRRect(borderRadius: corners, child: BackdropFilter(filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24), child: pane));
   }
 }
