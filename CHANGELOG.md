@@ -2,7 +2,7 @@
 
 Version numbers go major.minor.patch.
 
-## 1.2.0
+## 1.2.0 (31 December 2026)
 
 ### Added
 
