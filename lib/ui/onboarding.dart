@@ -1,9 +1,12 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 
 import '../core/brand.dart';
 import '../core/theme.dart';
 import '../data/models.dart';
 import '../state/app_state.dart';
+import 'drive_sheet.dart';
 import 'settings.dart' show showRestoreSheet;
 import 'widgets.dart';
 
@@ -22,7 +25,16 @@ class _OnboardingState extends State<Onboarding> {
   TimeOfDay _time = const TimeOfDay(hour: 22, minute: 0);
   bool _busy = false;
 
+  /// With the records back there is nothing left to set up: go to them.
+  Future<void> _restore(Future<void> Function(BuildContext) open) async {
+    await open(context);
+    if (!mounted || !AppScope.read(context).hasRecords) return;
+    _currency = null; // restored amounts keep the currency they were recorded in
+    await _start();
+  }
+
   Future<void> _start() async {
+    if (_busy) return;
     setState(() => _busy = true);
     final app = AppScope.read(context);
     // Permission is requested here, at the moment the user opts in.
@@ -36,14 +48,6 @@ class _OnboardingState extends State<Onboarding> {
         reminderMinute: _time.minute,
       ),
     );
-  }
-
-  Future<void> _restore() async {
-    await showRestoreSheet(context);
-    if (!mounted) return;
-    final app = AppScope.read(context);
-    // Restored amounts keep the currency they were recorded in.
-    if (app.expenses.isNotEmpty || app.debts.isNotEmpty) setState(() => _currency = null);
   }
 
   @override
@@ -100,18 +104,30 @@ class _OnboardingState extends State<Onboarding> {
               ),
               const SizedBox(height: 12),
               Text('You can change these any time in Settings.', style: context.text.labelSmall),
-              const SizedBox(height: 20),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: TextButton(onPressed: _restore, child: const Text('Have a backup? Restore it')),
-              ),
             ],
           ),
         ),
         bottomNavigationBar: SafeArea(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(gutter, 8, gutter, 12),
-            child: FilledButton(onPressed: _busy ? null : _start, child: const Text('Start')),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                FilledButton(onPressed: _busy ? null : _start, child: const Text('Start')),
+                const SizedBox(height: 12),
+                // Always in sight: someone with a new phone looks for this first.
+                Text('Used $appName before?', textAlign: TextAlign.center, style: context.text.labelMedium),
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  children: [
+                    if (Platform.isAndroid)
+                      TextButton(onPressed: _busy ? null : () => _restore(showDriveSheet), child: const Text('Sign in with Google')),
+                    TextButton(onPressed: _busy ? null : () => _restore(showRestoreSheet), child: const Text('Restore a backup')),
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
       ),

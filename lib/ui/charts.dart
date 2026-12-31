@@ -1,6 +1,8 @@
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:fl_chart/fl_chart.dart';
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 
 import '../core/format.dart';
@@ -175,7 +177,7 @@ class Lines extends StatelessWidget {
       label: 'Line chart of ${series.map((s) => s.name).join(', ')} over ${tipTitles.first} to ${tipTitles.last}.',
       child: SizedBox(
         height: height,
-        child: Entrance(duration: const Duration(milliseconds: 600), curve: swift, builder: (context, t, _) => LineChart(
+        child: Entrance(duration: const Duration(milliseconds: 900), curve: flow, builder: (context, t, _) => LineChart(
           duration: t < 1 ? Duration.zero : _anim(context),
           LineChartData(
             minY: 0,
@@ -250,54 +252,135 @@ class Lines extends StatelessWidget {
 /// The month's spending as one bar divided by category, with the biggest
 /// three named below. Everything else is one grey part.
 class CategorySplit extends StatelessWidget {
-  const CategorySplit({super.key, required this.totals, required this.categoryOf});
+  const CategorySplit({super.key, required this.totals, required this.categoryOf, this.filled = 1});
   final List<CategoryTotal> totals;
   final Category Function(String id) categoryOf;
+
+  /// 0..1 of the bar taken by [totals]; the rest is what is left of a budget.
+  final double filled;
 
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
+    // Rounded over all categories, so a category reads the same everywhere.
+    final all = wholePercents([for (final c in totals) c.share]);
     // Shares that round to 0% say nothing here.
-    bool shows(double share) => (share * 100).round() > 0;
-    final top = totals.take(3).where((c) => shows(c.share)).toList();
+    final top = [for (final (i, c) in totals.take(3).indexed) if (all[i] > 0) c];
     final rest = 1 - top.fold<double>(0, (s, c) => s + c.share);
+    final restPercent = 100 - all.take(top.length).fold<int>(0, (a, b) => a + b);
     final parts = [
       for (final c in top) (categoryOf(c.categoryId).name, c.share, Color(categoryOf(c.categoryId).color)),
-      if (shows(rest)) ('Rest', rest, p.textFaint.withValues(alpha: 0.45)),
+      if (restPercent > 0) ('Rest', rest, p.textFaint.withValues(alpha: 0.45)),
     ];
+    final percents = [...all.take(top.length), restPercent];
+    final empty = 1 - filled.clamp(0.0, 1.0);
     return Semantics(
-      label: parts.map((x) => '${x.$1} ${(x.$2 * 100).round()}%').join(', '),
+      label: [for (final (i, x) in parts.indexed) '${x.$1} ${percents[i]}%'].join(', '),
       excludeSemantics: true,
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Entrance(
-          duration: const Duration(milliseconds: 600),
-          curve: swift,
-          builder: (_, t, child) => ClipRect(child: Align(alignment: Alignment.centerLeft, widthFactor: t, child: child)),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(4),
-            child: SizedBox(
-              height: 8,
-              child: Row(children: [
-                for (final (i, (_, share, color)) in parts.indexed) ...[
-                  if (i > 0) const SizedBox(width: 2),
-                  Expanded(flex: math.max(1, (share * 1000).round()), child: ColoredBox(color: color, child: const SizedBox.expand())),
-                ],
-              ]),
-            ),
-          ),
-        ),
+        _FlowBar([
+          for (final (_, share, color) in parts) (share * (1 - empty), color),
+          if (empty > 0) (empty, p.hairline),
+        ]),
         const SizedBox(height: 12),
         Wrap(spacing: 14, runSpacing: 6, children: [
-          for (final (name, share, color) in parts)
+          for (final (i, (name, _, color)) in parts.indexed)
             Row(mainAxisSize: MainAxisSize.min, children: [
               CategoryDot(color, size: 7),
               const SizedBox(width: 6),
-              Flexible(child: Text('$name ${(share * 100).round()}%', style: context.text.labelMedium, maxLines: 1, overflow: TextOverflow.ellipsis)),
+              Flexible(child: Text('$name ${percents[i]}%', style: context.text.labelMedium, maxLines: 1, overflow: TextOverflow.ellipsis)),
             ]),
         ]),
       ]),
     );
   }
+}
+
+/// A bar of coloured parts that fills from the left and, when the amounts
+/// change, flows to the new widths instead of jumping.
+class _FlowBar extends StatefulWidget {
+  const _FlowBar(this.parts);
+
+  /// Share of the width, 0..1, and colour.
+  final List<(double, Color)> parts;
+
+  @override
+  State<_FlowBar> createState() => _FlowBarState();
+}
+
+class _FlowBarState extends State<_FlowBar> with SingleTickerProviderStateMixin {
+  late final _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 900));
+  List<(double, Color)> _from = const [];
+
+  List<(double, Color)> get _now {
+    final t = flow.transform(_c.value), to = widget.parts;
+    return [
+      for (var i = 0; i < math.max(_from.length, to.length); i++)
+        (
+          ui.lerpDouble(i < _from.length ? _from[i].$1 : 0, i < to.length ? to[i].$1 : 0, t)!,
+          Color.lerp(i < _from.length ? _from[i].$2 : to[i].$2, i < to.length ? to[i].$2 : _from[i].$2, t)!,
+        ),
+    ];
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (stillMotion(context)) {
+      _c.value = 1;
+    } else if (_c.value == 0) {
+      _c.forward();
+    }
+  }
+
+  @override
+  void didUpdateWidget(_FlowBar old) {
+    super.didUpdateWidget(old);
+    if (listEquals(old.parts, widget.parts)) return;
+    final t = flow.transform(_c.value), to = old.parts;
+    _from = [
+      for (var i = 0; i < math.max(_from.length, to.length); i++)
+        (
+          ui.lerpDouble(i < _from.length ? _from[i].$1 : 0, i < to.length ? to[i].$1 : 0, t)!,
+          i < to.length ? to[i].$2 : _from[i].$2,
+        ),
+    ];
+    stillMotion(context) ? _c.value = 1 : _c.forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => ClipRRect(
+    borderRadius: BorderRadius.circular(4),
+    child: AnimatedBuilder(
+      animation: _c,
+      builder: (_, _) => CustomPaint(size: const Size(double.infinity, 8), painter: _FlowBarPainter(_now)),
+    ),
+  );
+}
+
+class _FlowBarPainter extends CustomPainter {
+  const _FlowBarPainter(this.parts);
+  final List<(double, Color)> parts;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    var x = 0.0;
+    for (final (i, (share, color)) in parts.indexed) {
+      final w = share * size.width, gap = i == parts.length - 1 ? 0 : 2;
+      // A sliver stays visible.
+      if (w > 0.5) canvas.drawRect(Rect.fromLTWH(x, 0, math.max(w - gap, 1), size.height), Paint()..color = color);
+      x += w;
+    }
+  }
+
+  @override
+  bool shouldRepaint(_FlowBarPainter old) => !listEquals(old.parts, parts);
 }
 
 /// Donut of category shares with a tappable legend. The centre shows the
@@ -323,11 +406,12 @@ class _CategoryBreakdownState extends State<CategoryBreakdown> {
     final sum = totals.fold<int>(0, (s, c) => s + c.total);
     final touched = totals.where((c) => c.categoryId == _touched).firstOrNull;
     final rows = _expanded ? totals : totals.take(widget.maxRows).toList();
+    final percents = wholePercents([for (final c in totals) c.share]);
     return Column(children: [
       SizedBox(
         height: 200,
         child: Stack(alignment: Alignment.center, children: [
-          Entrance(duration: const Duration(milliseconds: 600), curve: swift, builder: (context, t, _) => PieChart(
+          Entrance(duration: const Duration(milliseconds: 900), curve: flow, builder: (context, t, _) => PieChart(
             duration: t < 1 ? Duration.zero : _anim(context),
             PieChartData(
               startDegreeOffset: -90,
@@ -367,7 +451,7 @@ class _CategoryBreakdownState extends State<CategoryBreakdown> {
         ]),
       ),
       const SizedBox(height: 18),
-      for (final c in rows)
+      for (final (i, c) in rows.indexed)
         InkWell(
           onTap: () => setState(() => _touched = touched == c ? null : c.categoryId),
           borderRadius: BorderRadius.circular(10),
@@ -378,7 +462,7 @@ class _CategoryBreakdownState extends State<CategoryBreakdown> {
                 CategoryDot(Color(widget.categoryOf(c.categoryId).color)),
                 const SizedBox(width: 10),
                 Expanded(child: Text(widget.categoryOf(c.categoryId).name, style: context.text.bodyMedium)),
-                Text('${(c.share * 100).round()}%', style: context.text.labelMedium),
+                Text('${percents[i]}%', style: context.text.labelMedium),
                 const SizedBox(width: 10),
                 SizedBox(
                   width: 98,

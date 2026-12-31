@@ -7,6 +7,7 @@ import 'core/theme.dart';
 import 'data/models.dart';
 import 'services/native.dart';
 import 'state/app_state.dart';
+import 'ui/lock.dart';
 import 'ui/motion.dart';
 import 'ui/onboarding.dart';
 import 'ui/shell.dart';
@@ -20,6 +21,7 @@ Future<void> main() async {
   await Native.init();
   final state = await AppState.load();
   state.sync(); // widget may still hold data from before an update
+  state.drive.sync();
   runApp(AppScope(state: state, child: const ExpenseApp()));
 }
 
@@ -50,7 +52,7 @@ class ExpenseApp extends StatelessWidget {
         AppThemeMode.dark => ThemeMode.dark,
       },
       // Screens without an app bar (first run) need readable status bar icons too.
-      builder: (context, child) => AnnotatedRegion(value: overlayStyle(context.palette), child: ThemeReveal(child: child!)),
+      builder: (context, child) => AnnotatedRegion(value: overlayStyle(context.palette), child: LockGate(child: ThemeReveal(child: child!))),
       home: settings.onboarded ? const Shell() : const Onboarding(),
     );
   }

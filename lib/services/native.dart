@@ -51,6 +51,18 @@ class Native {
     if (_on) await _ch.invokeMethod('openUrl', url);
   }
 
+  /// Whether the phone has a PIN, pattern, password or fingerprint to ask for.
+  static Future<bool> canLock() async => _on && (await _ch.invokeMethod<bool>('canLock') ?? false);
+
+  /// Asks for the fingerprint, face or the phone's PIN. True when given, and
+  /// when the phone no longer has a lock, so nobody is shut out of their data.
+  static Future<bool> unlock(String title) async => !_on || (await _ch.invokeMethod<bool>('unlock', title) ?? false);
+
+  /// Hides the app's contents in the list of recent apps.
+  static Future<void> hideInRecents(bool hide) async {
+    if (_on) await _ch.invokeMethod('hideInRecents', hide);
+  }
+
   /// Checks once a day in the background, and notifies when [repo] has a newer release.
   static Future<void> scheduleUpdateCheck(String repo) async {
     if (_on) await _ch.invokeMethod('scheduleUpdateCheck', repo);

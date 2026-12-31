@@ -10,6 +10,7 @@
 | Charts | `fl_chart` |
 | Notifications | `flutter_local_notifications`, `timezone`, `flutter_timezone` |
 | Export / import | `share_plus`, `file_picker`, `path_provider` |
+| Google Drive sync | `google_sign_in_android` (authorization only), Drive REST API |
 | Formatting / ids / icons | `intl`, `uuid`, `lucide_icons_flutter` |
 
 Targets: Android and iOS.
@@ -44,9 +45,11 @@ lib/
     settings_store.dart  Settings persisted in shared_preferences
   domain/
     analytics.dart     Pure functions: periods, totals, comparisons, budgets, udhaar, filtering
+    merge.dart         Combines two phones' data (pure, order-independent)
   services/
     reminders.dart     Scheduled local notifications
     data_transfer.dart CSV / JSON export and JSON import
+    drive_sync.dart    Google sign-in and the synced file in Drive
     updater.dart       Finds, downloads and verifies new releases
   state/
     app_state.dart     App-wide state (AppScope)
@@ -81,23 +84,40 @@ The JSON export is the full-fidelity backup:
   "categories": [ { "id": "food", "name": "Food", "icon": "food", "color": 4291998844, "position": 0 } ],
   "expenses":   [ { "id": "…", "amount": 12500, "title": "Lunch", "category_id": "food", "occurred_at": 1769890000000, "occurred_local": "2026-01-31T21:06:40.000", "…": "…" } ],
   "budgets":    [ { "category_id": "food", "amount": 1000000, "updated_at": 1769890000000 } ],
+  "total_budget": { "amount": 5000000, "updated_at": 1769890000000 },
   "debts":      [ { "id": "…", "person": "Ali", "amount": 50000, "gave": 1, "date": "2026-01-31T00:00:00.000", "…": "…" } ]
 }
 ```
 
-`budgets` and `debts` are optional, so older backups restore as before. Backups made by LifeSync (`"app": "LifeSync"`), the app this one grew out of, restore too.
+`budgets`, `total_budget`, `debts` and `repeats` are optional, so older backups restore as before. Backups made by LifeSync (`"app": "LifeSync"`), the app this one grew out of, restore too.
 
 CSV columns: `Date, Time, Title, Category, Amount, Currency, Payment method, Recurring, Notes`.
 
-## Home-screen widget (Android)
+## Home-screen widgets (Android)
 
-Long-press the home screen → Widgets → SpendJar. One row tall: a **+** button (*Add expense*) and a chart of the last seven days. Two or more rows: also today's and this month's totals and the three latest expenses.
+Long-press the home screen → Widgets → SpendJar.
+
+- **Spent this month** (2x2), **Spending by category** (4x2) and **Budget left** (2x2), in `MonthWidgets.kt`.
+- **Quick add and 7 days**, in `ExpenseWidget.kt`. One row tall: a **+** button (*Add expense*) and a chart of the last seven days. Two or more rows: also today's and this month's totals and the three latest expenses.
+
+All read the JSON that `AppState.widgetData` saves for the next 32 days, so they roll over at midnight by themselves. With app lock on it holds no amounts.
+
+## Google Drive sync (Android)
+
+The app asks only for `drive.appdata`, its own hidden folder in the user's Drive, and keeps one gzipped JSON file there. It syncs on launch, on return, ten seconds after a change and on *Sync now*.
+
+- Every sync **merges** (`lib/domain/merge.dart`): the later edit wins, deletions are remembered (`deletions` table), same-named categories become one. A phone never replaces another's data with its own.
+- Expenses added by a repeat carry the repeat's edit time or the day before they fell due, whichever is later, so a user's change or deletion on another phone always wins over an automatic copy.
+- Data in two different currencies is never mixed; the app asks for the same currency first.
+- A file that can't be read is renamed, not overwritten. Raise `snapshotVersion` when older apps would lose data by rewriting the file.
+
+Google recognises the app by package name and signing certificate, so no key or id is in the code. In the Google Cloud project: Drive API enabled, consent screen External and published, and one OAuth client of type **Android** per package name and SHA-1 (also for debug builds). Without that, signing in says it isn't set up.
 
 ## Releasing
 
 The app checks `releases/latest` of the repo named in `releasesRepo` (`lib/services/updater.dart`):
 
-- on launch, on return after six hours, and from Settings → About. Each new version is offered once, then stays under Settings → About;
+- on launch, on return after six hours, and from the button at the top of Settings. Each new version is offered once, then stays at the top of Settings;
 - once a day in the background (`UpdateJob`), which posts a notification if notifications are allowed for SpendJar.
 
 *Update now* downloads the release's `.apk`, checks its size, SHA-256 (as published by GitHub), package name, version and signing key, and opens Android's installer. The user always confirms the install.

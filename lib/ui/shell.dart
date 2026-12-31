@@ -4,12 +4,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../core/format.dart';
 import '../core/theme.dart';
-import '../domain/analytics.dart' show addDays;
+import '../domain/analytics.dart' show addDays, totalOf;
 import '../services/native.dart';
 import '../services/updater.dart';
 import '../state/app_state.dart';
 import 'analytics.dart';
+import 'budgets.dart' show announceBudget;
 import 'expense_form.dart';
 import 'expenses.dart';
 import 'history.dart';
@@ -48,6 +50,8 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _reminderTap.addListener(_onReminderTap);
       _onReminderTap();
+      _app.autoAdded.addListener(_onAutoAdded);
+      _onAutoAdded();
       Native.addExpense.addListener(_onWidgetTap);
       _onWidgetTap();
       Native.openUpdate.addListener(_onUpdateTap);
@@ -85,6 +89,23 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
     setState(() => _tab = tab);
   }
 
+  /// Says which repeating expenses were added, so none appears unexplained.
+  Future<void> _onAutoAdded() async {
+    final news = _app.autoAdded.value;
+    if (news == null || !mounted) return;
+    _app.autoAdded.value = null;
+    final messenger = ScaffoldMessenger.of(context);
+    final list = news.expenses;
+    messenger.showSnackBar(SnackBar(
+      content: Text(list.length == 1
+          ? 'Added ${list.single.title}, ${fmt.money(list.single.amount)}, as it repeats.'
+          : 'Added ${list.length} repeating expenses, ${fmt.money(totalOf(list))} in all.'),
+    ));
+    for (final a in news.alerts) {
+      await announceBudget(_app, messenger, a);
+    }
+  }
+
   void _onWidgetTap() {
     final id = Native.addExpense.value;
     if (id == null || !mounted) return;
@@ -119,6 +140,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
   @override
   void dispose() {
     _reminderTap.removeListener(_onReminderTap);
+    _app.autoAdded.removeListener(_onAutoAdded);
     Native.addExpense.removeListener(_onWidgetTap);
     Native.openUpdate.removeListener(_onUpdateTap);
     WidgetsBinding.instance.removeObserver(this);
@@ -150,7 +172,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
             // Keeps scrolled content out from behind the clock and status icons.
             body: SafeArea(
               bottom: false,
-              child: TabSlider(index: _tab, color: p.bg, children: [
+              child: TabSlider(index: _tab, color: p.glass ? Colors.transparent : p.bg, children: [
                 HomeScreen(onSeeAll: () => _select(1)),
                 const ExpensesScreen(),
                 const AnalyticsScreen(),
@@ -160,19 +182,14 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
             ),
             floatingActionButton: _tab == 4 || typing ? null : const _AddButton(),
             // A real bottom bar: the keyboard covers it and messages sit above it.
-            bottomNavigationBar: Material(
-              color: p.sheet,
-              shape: Border(top: BorderSide(color: p.hairline)),
-              child: SafeArea(
-                top: false,
-                child: Stack(children: [
-                  Row(children: [
-                    for (final (i, (icon, label)) in _tabs.indexed)
-                      Expanded(child: _NavItem(icon: icon, label: label, selected: i == _tab, onTap: () => _select(i))),
-                  ]),
-                  Positioned(top: 0, left: 0, right: 0, height: 2, child: _NavMarker(index: _tab, count: _tabs.length)),
+            bottomNavigationBar: _NavBar(
+              child: Stack(children: [
+                Positioned.fill(child: _NavMarker(index: _tab, count: _tabs.length)),
+                Row(children: [
+                  for (final (i, (icon, label)) in _tabs.indexed)
+                    Expanded(child: _NavItem(icon: icon, label: label, selected: i == _tab, onTap: () => _select(i))),
                 ]),
-              ),
+              ]),
             ),
           ),
         ),
@@ -181,22 +198,50 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
   }
 }
 
-/// The short line above the selected tab; it slides to the new one.
+/// A floating pane of glass; the page shows through it, softly blurred.
+class _NavBar extends StatelessWidget {
+  const _NavBar({required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => SafeArea(
+    top: false,
+    minimum: const EdgeInsets.fromLTRB(14, 0, 14, 12),
+    child: DecoratedBox(
+      decoration: ShapeDecoration(
+        shape: const StadiumBorder(),
+        shadows: [BoxShadow(color: Colors.black.withValues(alpha: context.palette.dark ? 0.35 : 0.1), blurRadius: 24, offset: const Offset(0, 8))],
+      ),
+      child: Panel(strong: true, seeThrough: true, borderRadius: BorderRadius.circular(32), child: child),
+    ),
+  );
+}
+
+/// The drop of glass behind the selected tab. It flows to the next one, getting
+/// longer and thinner on the way, like water.
 class _NavMarker extends StatelessWidget {
   const _NavMarker({required this.index, required this.count});
   final int index;
   final int count;
 
   @override
-  Widget build(BuildContext context) => AnimatedAlign(
-    alignment: Alignment(-1 + 2 * index / (count - 1), 0),
-    duration: Duration(milliseconds: stillMotion(context) ? 0 : 260),
-    curve: Curves.easeInOutCubic,
-    child: FractionallySizedBox(
-      widthFactor: 1 / count,
-      child: Center(child: Container(width: 28, height: 2, color: context.palette.text)),
-    ),
-  );
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    Color light(double a) => p.text.withValues(alpha: a);
+    return Droplet(
+      index: index,
+      count: count,
+      thin: 9,
+      child: Container(
+        margin: const EdgeInsets.all(5),
+        decoration: BoxDecoration(
+          gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [light(p.dark ? 0.2 : 0.1), light(p.dark ? 0.08 : 0.05)]),
+          borderRadius: BorderRadius.circular(27),
+          border: Border.all(color: light(p.dark ? 0.16 : 0.08)),
+        ),
+      ),
+    );
+  }
 }
 
 class _NavItem extends StatelessWidget {
@@ -209,32 +254,54 @@ class _NavItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final color = selected ? p.text : p.textFaint;
+    final still = stillMotion(context);
+    final color = selected ? p.text : p.textMuted;
     return Semantics(
       selected: selected,
       button: true,
       label: label,
       excludeSemantics: true,
-      child: InkWell(
+      onTap: onTap,
+      // No ink: the drop flowing here is the answer to the tap.
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
         onTap: () {
           HapticFeedback.selectionClick();
           onTap();
         },
-        child: SizedBox(
-          height: 60,
-          child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-            Icon(icon, size: 21, color: color),
-            const SizedBox(height: 5),
-            Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.fade,
-              softWrap: false,
-              // Like Material's own navigation bar: the label can't grow with the bar's fixed height.
-              textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.15),
-              style: context.text.labelSmall!.copyWith(fontSize: 11, color: color, fontWeight: selected ? FontWeight.w600 : FontWeight.w500),
-            ),
-          ]),
+        child: Squish(
+          scale: 0.86,
+          child: SizedBox(
+            height: 64,
+            child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+              // The chosen icon lifts a little and takes the accent.
+              AnimatedSlide(
+                offset: Offset(0, selected ? -0.06 : 0),
+                duration: Duration(milliseconds: still ? 0 : 460),
+                curve: drift,
+                child: AnimatedScale(
+                  scale: selected ? 1.14 : 1,
+                  duration: Duration(milliseconds: still ? 0 : 460),
+                  curve: drift,
+                  child: TweenAnimationBuilder<Color?>(
+                    tween: ColorTween(end: selected ? p.accentText : p.textMuted),
+                    duration: Duration(milliseconds: still ? 0 : 260),
+                    builder: (_, c, _) => Icon(icon, size: 21, color: c),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 5),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.fade,
+                softWrap: false,
+                // Like Material's own navigation bar: the label can't grow with the bar's fixed height.
+                textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.15),
+                style: context.text.labelSmall!.copyWith(fontSize: 11, color: color, fontWeight: selected ? FontWeight.w600 : FontWeight.w500),
+              ),
+            ]),
+          ),
         ),
       ),
     );
@@ -248,13 +315,13 @@ class _AddButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final shape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(16));
+    final shape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(28));
     return Semantics(
       button: true,
       label: 'Add expense',
       excludeSemantics: true,
       child: Squish(
-        scale: 0.94,
+        scale: 0.9,
         child: Material(
           color: p.accent,
           elevation: 3,

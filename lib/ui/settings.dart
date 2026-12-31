@@ -9,14 +9,17 @@ import '../core/format.dart';
 import '../core/theme.dart';
 import '../data/models.dart';
 import '../domain/analytics.dart';
+import '../domain/merge.dart';
 import '../services/data_transfer.dart';
 import '../services/native.dart';
 import '../services/updater.dart';
 import '../state/app_state.dart';
 import 'budgets.dart';
+import 'drive_sheet.dart';
 import 'motion.dart';
 import 'udhaar.dart';
 import 'update_sheet.dart';
+import 'repeats.dart';
 import 'widgets.dart';
 
 class SettingsScreen extends StatelessWidget {
@@ -33,6 +36,26 @@ class SettingsScreen extends StatelessWidget {
       padding: EdgeInsets.only(top: MediaQuery.paddingOf(context).top, bottom: navClearance(context)),
       children: [
         const TabHeader('Settings'),
+        if (Platform.isAndroid) ...[
+          const SizedBox(height: 10),
+          ListenableBuilder(
+            listenable: app.updater,
+            builder: (context, _) {
+              final update = app.updater.available;
+              return _Row(
+                icon: LucideIcons.refreshCw,
+                title: update == null ? 'Check for updates' : 'Update to ${update.version}',
+                value: update != null
+                    ? 'New'
+                    : Native.version.isEmpty
+                    ? null
+                    : 'Version ${Native.version}',
+                alert: update != null,
+                onTap: () => _checkUpdate(context),
+              );
+            },
+          ),
+        ],
         const SectionLabel('Appearance'),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: gutter),
@@ -152,8 +175,18 @@ class SettingsScreen extends StatelessWidget {
         _Row(
           icon: LucideIcons.gauge,
           title: 'Monthly budgets',
-          value: app.budgets.isEmpty ? 'None' : '${app.budgets.length}',
+          value: switch ((app.totalBudget, app.budgets.length)) {
+            (final t?, _) => fmt.money(t.amount),
+            (null, 0) => 'None',
+            (null, final n) => '$n',
+          },
           onTap: () => openBudgets(context),
+        ),
+        _Row(
+          icon: LucideIcons.repeat,
+          title: 'Repeating expenses',
+          value: app.repeats.isEmpty ? 'None' : '${app.repeats.length}',
+          onTap: () => openRepeats(context),
         ),
         _Row(
           icon: LucideIcons.handCoins,
@@ -161,7 +194,37 @@ class SettingsScreen extends StatelessWidget {
           value: app.debts.isEmpty ? 'None' : 'Open',
           onTap: () => openUdhaar(context),
         ),
+        if (Platform.isAndroid) ...[
+          const SectionLabel('Privacy'),
+          SwitchListTile(
+            contentPadding: const EdgeInsets.symmetric(horizontal: gutter),
+            value: s.appLock,
+            onChanged: (on) => _setLock(context, on),
+            title: Text('App lock', style: context.text.bodyLarge),
+            subtitle: Text(
+              "Opens with your fingerprint, face or the phone's PIN. Home-screen widgets hide your amounts.",
+              style: context.text.bodySmall,
+            ),
+          ),
+        ],
         const SectionLabel('Data'),
+        if (Platform.isAndroid)
+          ListenableBuilder(
+            listenable: app.drive,
+            builder: (context, _) => _Row(
+              icon: LucideIcons.cloud,
+              title: 'Google Drive sync',
+              value: app.drive.account == null
+                  ? 'Off'
+                  : app.drive.problem != null
+                  ? 'Not synced'
+                  : app.drive.busy
+                  ? 'Syncing…'
+                  : 'On',
+              alert: app.drive.problem != null,
+              onTap: () => showDriveSheet(context),
+            ),
+          ),
         _Row(icon: LucideIcons.download, title: 'Export expenses', value: 'CSV or JSON', onTap: () => showExportSheet(context)),
         if (Platform.isAndroid)
           _Row(
@@ -179,27 +242,14 @@ class SettingsScreen extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.fromLTRB(gutter, 10, gutter, 0),
           child: Text(
-            'Your expenses are stored only on this device. Turn on automatic backup and pick a folder in your '
-            'phone storage (e.g. Documents/$appName): $appName saves a copy there every day you make changes, and the '
-            'folder survives uninstalling. To keep a copy in Google Drive, export a JSON backup and share it to Drive.',
+            'Google Drive sync keeps a small copy in your own Drive, so a new phone gets everything back after signing in. '
+            'Automatic backup saves a copy in a folder on this phone every day you make changes, and the folder survives '
+            'uninstalling. With both off, your data is only on this device.',
             style: context.text.bodySmall,
           ),
         ),
         const SectionLabel('About'),
-        ListenableBuilder(
-          listenable: app.updater,
-          builder: (context, _) => _Row(
-            icon: LucideIcons.info,
-            title: appName,
-            value: app.updater.available != null
-                ? 'Update to ${app.updater.available!.version}'
-                : Native.version.isEmpty
-                ? null
-                : 'Version ${Native.version}',
-            alert: app.updater.available != null,
-            onTap: Platform.isAndroid ? () => _checkUpdate(context) : null,
-          ),
-        ),
+        _Row(icon: LucideIcons.info, title: appName, value: Native.version.isEmpty ? null : 'Version ${Native.version}'),
         _Row(
           icon: LucideIcons.scale,
           title: 'Licenses',
@@ -211,6 +261,24 @@ class SettingsScreen extends StatelessWidget {
         ),
       ],
     );
+  }
+
+  /// Turning the lock on or off needs the unlock itself, so nobody else can.
+  Future<void> _setLock(BuildContext context, bool on) async {
+    final app = AppScope.read(context);
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      if (on && !await Native.canLock()) {
+        messenger.showSnackBar(const SnackBar(content: Text("Set a screen lock in your phone's settings first.")));
+        return;
+      }
+      if (!await Native.unlock(on ? 'Turn on app lock' : 'Turn off app lock')) return;
+      await app.updateSettings(app.settings.copyWith(appLock: on));
+      await Native.hideInRecents(on);
+    } catch (e) {
+      debugPrint('app lock failed: $e');
+      messenger.showSnackBar(const SnackBar(content: Text("App lock couldn't be changed. Please try again.")));
+    }
   }
 
   Future<void> _checkUpdate(BuildContext context) async {
@@ -338,7 +406,7 @@ class _RestoreSheetState extends State<_RestoreSheet> {
   }
 
   /// Errors show inside the sheet: a snackbar would be hidden behind it.
-  Future<void> _restore(Future<Backup?> Function() load) async {
+  Future<void> _restore(Future<Snapshot?> Function() load) async {
     final app = AppScope.read(context);
     final messenger = ScaffoldMessenger.of(context);
     setState(() {
@@ -348,7 +416,7 @@ class _RestoreSheetState extends State<_RestoreSheet> {
     try {
       final data = await load();
       if (data == null) return;
-      final done = await app.import(data.categories, data.expenses, budgets: data.budgets, debts: data.debts, currency: data.currency);
+      final done = await app.import(data.categories, data.expenses, budgets: data.budgets, totalBudget: data.totalBudget, debts: data.debts, repeats: data.repeats, currency: data.currency);
       if (mounted) Navigator.pop(context);
       String count(int n) => '$n ${n == 1 ? 'expense' : 'expenses'}';
       messenger.showSnackBar(
@@ -556,6 +624,9 @@ class _Swatch extends StatelessWidget {
     alignment: Alignment.center,
     decoration: BoxDecoration(
       color: palette.scheme.surfaceContainerHigh,
+      gradient: palette.glass
+          ? LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: palette.glow)
+          : null,
       borderRadius: BorderRadius.circular(16),
       border: Border.all(color: ring, width: selected ? 2 : 1),
     ),
@@ -701,6 +772,8 @@ class _ExportSheetState extends State<_ExportSheet> {
         expenses: items.reversed.toList(),
         categories: app.categories,
         budgets: app.budgets,
+        totalBudget: app.totalBudget,
+        repeats: app.repeats,
         debts: app.debts,
         currency: app.settings.currency,
         format: _format,

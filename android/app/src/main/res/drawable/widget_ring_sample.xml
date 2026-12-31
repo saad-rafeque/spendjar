@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Sample for the widget picker. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="116dp" android:height="116dp" android:viewportWidth="116" android:viewportHeight="116">
+    <path android:strokeColor="#24FFFFFF" android:strokeWidth="11" android:pathData="M58.0,5.5a52.5,52.5 0,1 1,-0.01 0z"/>
+    <path android:strokeColor="#AD95BF" android:strokeWidth="11" android:pathData="M58.00,5.50A52.5,52.5 0,0 1,98.10 91.89"/>
+    <path android:strokeColor="#D0B47C" android:strokeWidth="11" android:pathData="M96.27,93.94A52.5,52.5 0,0 1,24.11 98.10"/>
+    <path android:strokeColor="#6FB0AA" android:strokeWidth="11" android:pathData="M22.06,96.27A52.5,52.5 0,0 1,9.39 38.16"/>
+    <path android:strokeColor="#8A93A8" android:strokeWidth="11" android:pathData="M10.50,35.65A52.5,52.5 0,0 1,55.25 5.57"/>
+</vector>

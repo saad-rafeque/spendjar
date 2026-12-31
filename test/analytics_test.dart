@@ -132,4 +132,11 @@ void main() {
     expect(lines.first, 'You spent 450 on shopping this month, 73% of your spending.');
     expect(lines, contains('D4 was your highest-spending day this month (450).'));
   });
+
+  test('whole percentages add up to 100', () {
+    expect(wholePercents([2500 / 4500, 1200 / 4500, 500 / 4500, 300 / 4500]), [55, 27, 11, 7]);
+    expect(wholePercents([1 / 3, 1 / 3, 1 / 3]).fold(0, (a, b) => a + b), 100);
+    expect(wholePercents([1]), [100]);
+    expect(wholePercents([]), isEmpty);
+  });
 }

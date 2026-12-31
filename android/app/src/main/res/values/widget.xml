@@ -3,6 +3,28 @@
     <string name="widget_description">Add an expense in one tap and see the last 7 days. Make it taller for totals and recent expenses.</string>
 
 
+    <string name="add_widget_name">Quick add and 7 days</string>
+    <string name="total_widget_name">Spent this month</string>
+    <string name="total_widget_description">Your total for the month, big and simple.</string>
+    <string name="category_widget_name">Spending by category</string>
+    <string name="category_widget_description">Where this month\'s money went.</string>
+    <string name="budget_widget_name">Budget left</string>
+    <string name="budget_widget_description">How much of the month\'s budget is left.</string>
+
+    <style name="WidgetGlassLabel">
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:ellipsize">end</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:textColor">#CDD3E2</item>
+        <item name="android:textSize">13sp</item>
+    </style>
+
+    <style name="WidgetGlassValue">
+        <item name="android:maxLines">1</item>
+        <item name="android:textColor">#F5F7FC</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+
     <style name="WidgetStat">
         <item name="android:layout_width">0dp</item>
         <item name="android:layout_height">wrap_content</item>

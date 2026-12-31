@@ -10,6 +10,7 @@ import 'package:share_plus/share_plus.dart';
 import '../core/brand.dart';
 import '../core/format.dart' show Formatter;
 import '../data/models.dart';
+import '../domain/merge.dart';
 import 'native.dart';
 
 enum ExportFormat { csv, json }
@@ -31,12 +32,14 @@ Future<bool> exportExpenses({
   required String label,
   required bool share,
   Iterable<Budget> budgets = const [],
+  Budget? totalBudget,
   Iterable<Debt> debts = const [],
+  Iterable<Repeat> repeats = const [],
 }) async {
   final name = '$_filePrefix-${label.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '-')}';
   final text = switch (format) {
     ExportFormat.csv => expensesCsv(expenses, categories, currency),
-    ExportFormat.json => backupJson(expenses, categories, currency, budgets: budgets, debts: debts),
+    ExportFormat.json => backupJson(expenses, categories, currency, budgets: budgets, totalBudget: totalBudget, debts: debts, repeats: repeats),
   };
   if (!share) {
     final saved = await FilePicker.saveFile(
@@ -86,7 +89,9 @@ String backupJson(
   List<Category> categories,
   Currency currency, {
   Iterable<Budget> budgets = const [],
+  Budget? totalBudget,
   Iterable<Debt> debts = const [],
+  Iterable<Repeat> repeats = const [],
 }) => const JsonEncoder.withIndent('  ').convert({
   'app': appName,
   'version': 1,
@@ -95,27 +100,14 @@ String backupJson(
   'categories': [for (final c in categories) c.toMap()],
   'expenses': [for (final e in expenses) e.toMap()],
   'budgets': [for (final b in budgets) b.toMap()],
+  if (totalBudget != null) 'total_budget': totalBudget.toMap()..remove('category_id'),
   'debts': [for (final d in debts) d.toMap()],
+  'repeats': [for (final r in repeats) r.toMap()],
 });
-
-/// A parsed backup file.
-class Backup {
-  const Backup(this.categories, this.expenses, {this.budgets = const [], this.debts = const [], this.currency, this.skipped = 0});
-  final List<Category> categories;
-  final List<Expense> expenses;
-  final List<Budget> budgets;
-  final List<Debt> debts;
-
-  /// Null when the file names no currency this app knows.
-  final Currency? currency;
-
-  /// Entries that were damaged and left out.
-  final int skipped;
-}
 
 /// Throws [FormatException] with a readable message for files that aren't
 /// backups of this app or LifeSync. Single damaged entries are skipped and counted.
-Backup parseBackup(String text) {
+Snapshot parseBackup(String text) {
   const notBackup = FormatException('This file is damaged or not a $appName or LifeSync backup.');
   final Object? data;
   try {
@@ -146,20 +138,43 @@ Backup parseBackup(String text) {
     final e = Expense.fromMap(m);
     return e.amount > 0 && e.amount <= Formatter.maxAmount ? e : null;
   });
-  final budgets = parse(data['budgets'], (m) {
+  Budget? budget(Map<String, Object?> m) {
     final b = Budget.fromMap(m);
     return b.amount > 0 && b.amount <= Formatter.maxAmount ? b : null;
-  });
+  }
+
+  final budgets = parse(data['budgets'], budget);
+  final total = data['total_budget'];
+  final totalBudget = parse([?total], (m) => budget({...m, 'category_id': Budget.totalId})).firstOrNull;
   final debts = parse(data['debts'], (m) {
     final d = Debt.fromMap(m);
     return d.amount > 0 && d.amount <= Formatter.maxAmount && d.person.trim().isNotEmpty ? d : null;
   });
-  return Backup(cats, items, budgets: budgets, debts: debts, currency: currencies.where((c) => c.code == currency).firstOrNull, skipped: skipped);
+  final repeats = parse(data['repeats'], (m) {
+    final r = Repeat.fromMap(m);
+    return r.amount > 0 && r.amount <= Formatter.maxAmount ? r : null;
+  });
+  final deleted = data['deleted'];
+  return Snapshot(
+    cats,
+    items,
+    budgets: budgets,
+    totalBudget: totalBudget,
+    debts: debts,
+    repeats: repeats,
+    deleted: {
+      if (deleted is Map)
+        for (final e in deleted.entries)
+          if (e.value case final int at) '${e.key}': at,
+    },
+    currency: currencies.where((c) => c.code == currency).firstOrNull,
+    skipped: skipped,
+  );
 }
 
 /// Lets the user pick a JSON backup anywhere the system picker
 /// reaches (Downloads, Google Drive, ...). Returns null if cancelled.
-Future<Backup?> pickBackup() async {
+Future<Snapshot?> pickBackup() async {
   final files = await FilePicker.pickFiles(type: FileType.custom, allowedExtensions: ['json']);
   if (files.isEmpty) return null;
   return parseBackup(await files.first.xFile.readAsString());

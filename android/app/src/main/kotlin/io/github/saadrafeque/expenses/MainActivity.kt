@@ -1,10 +1,15 @@
 package io.github.saadrafeque.expenses
 
 import android.app.Activity
+import android.app.KeyguardManager
 import android.content.Intent
+import android.hardware.biometrics.BiometricManager.Authenticators
+import android.hardware.biometrics.BiometricPrompt
 import android.net.Uri
 import android.os.Build
+import android.os.CancellationSignal
 import android.provider.DocumentsContract
+import android.view.WindowManager
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -13,11 +18,12 @@ import java.util.concurrent.Executors
 /**
  * One channel for everything Dart can't do itself: the backup folder
  * (Storage Access Framework), home-screen widget refresh and taps, app
- * version, and installing updates.
+ * version, app lock, and installing updates.
  */
 class MainActivity : FlutterActivity() {
     private var channel: MethodChannel? = null
     private var pendingFolder: MethodChannel.Result? = null
+    private var pendingUnlock: MethodChannel.Result? = null
     private var link: String? = null
     private val io = Executors.newSingleThreadExecutor()
 
@@ -45,6 +51,16 @@ class MainActivity : FlutterActivity() {
                             // The phone's Material You accent; absent before Android 12.
                             if (Build.VERSION.SDK_INT >= 31) getColor(android.R.color.system_accent1_500) else null
                         )
+                        "canLock" -> result.success(keyguard.isDeviceSecure)
+                        "unlock" -> unlock(call.arguments as String, result)
+                        "hideInRecents" -> {
+                            val hide = call.arguments as Boolean
+                            if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(!hide)
+                            // Older phones only have the flag that also blocks screenshots.
+                            else if (hide) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                            else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                            result.success(null)
+                        }
                         "scheduleUpdateCheck" -> {
                             Updates.schedule(this@MainActivity, call.arguments as String)
                             result.success(null)
@@ -89,6 +105,36 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    private val keyguard get() = getSystemService(KeyguardManager::class.java)
+
+    /** Answers true when the owner proved who they are, or the phone has no lock at all. */
+    @Suppress("DEPRECATION") // the only way before Android 11
+    private fun unlock(title: String, result: MethodChannel.Result) {
+        if (!keyguard.isDeviceSecure) return result.success(true)
+        finishUnlock(false) // a second request replaces the first
+        if (Build.VERSION.SDK_INT >= 30) {
+            pendingUnlock = result
+            BiometricPrompt.Builder(this)
+                .setTitle(title)
+                .setAllowedAuthenticators(Authenticators.BIOMETRIC_WEAK or Authenticators.DEVICE_CREDENTIAL)
+                .build()
+                .authenticate(CancellationSignal(), mainExecutor, object : BiometricPrompt.AuthenticationCallback() {
+                    override fun onAuthenticationSucceeded(r: BiometricPrompt.AuthenticationResult?) = finishUnlock(true, result)
+                    override fun onAuthenticationError(code: Int, message: CharSequence?) = finishUnlock(false, result)
+                })
+        } else {
+            startActivityForResult(keyguard.createConfirmDeviceCredentialIntent(title, null), UNLOCK)
+            pendingUnlock = result
+        }
+    }
+
+    /** Answers the open request once; a late answer to an older one is dropped. */
+    private fun finishUnlock(ok: Boolean, of: MethodChannel.Result? = pendingUnlock) {
+        if (of == null || of !== pendingUnlock) return
+        pendingUnlock = null
+        of.success(ok)
+    }
+
     // singleTop: a widget tap while the app is open lands here.
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
@@ -115,6 +161,7 @@ class MainActivity : FlutterActivity() {
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == UNLOCK) finishUnlock(resultCode == Activity.RESULT_OK)
         if (requestCode != PICK_FOLDER) return
         val uri = data?.data
         if (resultCode == Activity.RESULT_OK && uri != null) {
@@ -134,5 +181,6 @@ class MainActivity : FlutterActivity() {
 
     companion object {
         private const val PICK_FOLDER = 4201
+        private const val UNLOCK = 4202
     }
 }

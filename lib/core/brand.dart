@@ -4,4 +4,4 @@
 const appName = 'SpendJar';
 
 /// Shown in Settings, under About.
-const credits = 'By Saad, with Abdul Wahab as collaborator. Based on LifeSync by Abdul Wahab.';
+const credits = 'By Abdul Wahab, with Saad as collaborator. Based on LifeSync by Abdul Wahab.';
