@@ -409,6 +409,23 @@ class PersonBalance {
   final List<Debt> entries;
 }
 
+/// What is still open with one person, oldest first. Money that went the other
+/// way pays off the oldest entries, so what is left adds up to the balance.
+/// [entries] must be sorted by [newestDebtFirst].
+List<({Debt debt, int left})> openDebts(List<Debt> entries) {
+  final open = <({Debt debt, int left})>[];
+  for (final d in entries.reversed) {
+    var left = d.amount;
+    while (left > 0 && open.isNotEmpty && open.first.debt.gave != d.gave) {
+      final first = open.removeAt(0);
+      if (first.left > left) open.insert(0, (debt: first.debt, left: first.left - left));
+      left -= first.left;
+    }
+    if (left > 0) open.add((debt: d, left: left));
+  }
+  return open;
+}
+
 /// One balance per person: open ones first, the largest on top; then settled.
 /// [debts] must be sorted by [newestDebtFirst].
 List<PersonBalance> personBalances(List<Debt> debts) {

@@ -404,6 +404,19 @@ const reminderMessages = <String>[
   'Close the day: add any expenses you missed.',
 ];
 
+/// The user's own account, for people who owe them money.
+class PayAccount {
+  const PayAccount({this.name = '', this.bank = '', this.number = ''});
+  final String name;
+
+  /// Bank or wallet, such as Meezan Bank or Easypaisa.
+  final String bank;
+  final String number;
+
+  /// Without a number nobody can pay into it.
+  bool get usable => number.isNotEmpty;
+}
+
 class Settings {
   const Settings({
     this.onboarded = false,

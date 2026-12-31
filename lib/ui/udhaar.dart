@@ -9,6 +9,7 @@ import '../data/models.dart';
 import '../domain/analytics.dart';
 import '../state/app_state.dart';
 import 'motion.dart';
+import 'udhaar_message.dart';
 import 'widgets.dart';
 
 Future<void> openUdhaar(BuildContext context) =>
@@ -84,6 +85,8 @@ class UdhaarScreen extends StatelessWidget {
     final app = AppScope.of(context);
     final people = personBalances(app.debts);
     final t = debtTotals(app.debts);
+    // With very large text the name needs the room; the person's page has the button too.
+    final message = MediaQuery.textScalerOf(context).scale(10) < 16;
     return Backdrop(
       child: Scaffold(
         backgroundColor: Colors.transparent,
@@ -119,7 +122,8 @@ class UdhaarScreen extends StatelessWidget {
                     InkWell(
                       onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => PersonScreen(personKey(person.name)))),
                       child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: gutter, vertical: 13),
+                        // The message button brings its own space.
+                        padding: EdgeInsets.fromLTRB(gutter, 13, person.balance != 0 && message ? gutter - 12 : gutter, 13),
                         child: Row(
                           children: [
                             _Initial(person.name),
@@ -142,6 +146,12 @@ class UdhaarScreen extends StatelessWidget {
                                 style: context.text.titleMedium!.copyWith(color: _balanceColor(context, person.balance)),
                               ),
                             ),
+                            if (person.balance != 0 && message)
+                              IconButton(
+                                tooltip: 'Message ${person.name}',
+                                icon: Icon(LucideIcons.messageCircle, size: 20, color: context.palette.accentText),
+                                onPressed: () => showUdhaarMessage(context, person),
+                              ),
                           ],
                         ),
                       ),
@@ -241,11 +251,22 @@ class PersonScreen extends StatelessWidget {
                   Text(_balanceWords(p), style: context.text.labelMedium),
                   const SizedBox(height: 6),
                   FitText(fmt.money(p.balance), style: context.text.displaySmall!.copyWith(color: _balanceColor(context, p.balance))),
-                  if (p.balance != 0) TextButton(
-                      onPressed: () => _settle(context, p),
-                      style: TextButton.styleFrom(padding: EdgeInsets.zero, alignment: Alignment.centerLeft),
-                      child: const Text('Settle up'),
+                  if (p.balance != 0) ...[
+                    const SizedBox(height: 12),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        Pill(
+                          label: p.balance > 0 ? 'Ask for payment' : 'Ask for account number',
+                          selected: true,
+                          leading: Icon(LucideIcons.messageCircle, size: 16, color: context.palette.onAccent),
+                          onTap: () => showUdhaarMessage(context, p),
+                        ),
+                        Pill(label: 'Settle up', selected: false, onTap: () => _settle(context, p)),
+                      ],
                     ),
+                  ],
                 ],
               ),
             ),

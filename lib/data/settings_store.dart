@@ -23,6 +23,20 @@ class SettingsStore {
   Future<void> setLastBackupFile(String? name) =>
       name == null ? _prefs.remove('lastBackupFile') : _prefs.setString('lastBackupFile', name);
 
+  /// Where others send the user money. Kept here and not in the database, so it
+  /// never reaches an export, a backup file or Google Drive.
+  PayAccount get payAccount => PayAccount(
+        name: _prefs.getString('payName') ?? '',
+        bank: _prefs.getString('payBank') ?? '',
+        number: _prefs.getString('payNumber') ?? '',
+      );
+
+  Future<void> setPayAccount(PayAccount a) async {
+    for (final (key, value) in [('payName', a.name), ('payBank', a.bank), ('payNumber', a.number)]) {
+      value.isEmpty ? await _prefs.remove(key) : await _prefs.setString(key, value);
+    }
+  }
+
   /// Newest release the user has already been shown on launch.
   String? get seenUpdate => _prefs.getString('seenUpdate');
   Future<void> setSeenUpdate(String version) => _prefs.setString('seenUpdate', version);

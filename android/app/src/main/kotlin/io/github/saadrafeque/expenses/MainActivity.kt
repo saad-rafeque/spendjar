@@ -2,6 +2,7 @@ package io.github.saadrafeque.expenses
 
 import android.app.Activity
 import android.app.KeyguardManager
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.hardware.biometrics.BiometricManager.Authenticators
 import android.hardware.biometrics.BiometricPrompt
@@ -47,6 +48,11 @@ class MainActivity : FlutterActivity() {
                             startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(call.arguments as String)))
                             result.success(null)
                         }
+                        "openEmail" -> {
+                            startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse(call.arguments as String)))
+                            result.success(null)
+                        }
+                        "openWhatsApp" -> result.success(openWhatsApp(call.arguments as String))
                         "wallpaperSeed" -> result.success(
                             // The phone's Material You accent; absent before Android 12.
                             if (Build.VERSION.SDK_INT >= 31) getColor(android.R.color.system_accent1_500) else null
@@ -102,6 +108,16 @@ class MainActivity : FlutterActivity() {
                     result.error("failed", e.message, null)
                 }
             }
+        }
+    }
+
+    /** WhatsApp, or WhatsApp Business; either one asks which chat [text] is for. */
+    private fun openWhatsApp(text: String): Boolean = listOf("com.whatsapp", "com.whatsapp.w4b").any { app ->
+        try {
+            startActivity(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text).setPackage(app))
+            true
+        } catch (e: ActivityNotFoundException) {
+            false
         }
     }
 

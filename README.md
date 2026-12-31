@@ -42,7 +42,7 @@ Daily trends, categories, weekdays, month against month, and a calendar of every
 
 <p align="center"><img src="docs/images/udhaar.webp" alt="Udhaar list, one person's balance, and monthly budgets"></p>
 
-*Udhaar* is Urdu for money lent or borrowed. Note what you gave or got, and settle up when it's paid back. Set one budget for the whole month and see which categories it went to, or add a limit per category. Budgets warn you at 80% and when you go over.
+*Udhaar* is Urdu for money lent or borrowed. Note what you gave or got, and settle up when it's paid back. One tap writes the message for you, short, polite or formal: ask for their account number when you owe, or for your money with your own account details attached. Copy it, or open it in WhatsApp or email. Set one budget for the whole month and see which categories it went to, or add a limit per category. Budgets warn you at 80% and when you go over.
 
 ## 🎨 Your colours
 
