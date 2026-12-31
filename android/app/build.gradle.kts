@@ -70,3 +70,9 @@ dependencies {
     implementation("androidx.core:core:1.17.0")
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
 }
+
+// Releases are for ARM phones only, a third smaller. Without this, plugins still
+// add x86_64 parts, and such a device would then look for a Flutter that isn't there.
+androidComponents {
+    onVariants(selector().withBuildType("release")) { it.packaging.jniLibs.excludes.add("lib/x86_64/**") }
+}
