@@ -19,6 +19,7 @@ import 'drive_sheet.dart';
 import 'customise.dart';
 import 'motion.dart';
 import 'udhaar.dart';
+import 'udhaar_message.dart';
 import 'update_sheet.dart';
 import 'repeats.dart';
 import 'widgets.dart';
@@ -224,6 +225,12 @@ class SettingsScreen extends StatelessWidget {
           title: 'Udhaar',
           value: app.debts.isEmpty ? 'None' : 'Open',
           onTap: () => openUdhaar(context),
+        ),
+        _Row(
+          icon: LucideIcons.landmark,
+          title: 'My account details',
+          value: app.payAccount.usable ? 'Saved' : 'None',
+          onTap: () => showPayAccountSheet(context),
         ),
         if (Platform.isAndroid) ...[
           const SectionLabel('Privacy'),

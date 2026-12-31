@@ -365,6 +365,13 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  PayAccount get payAccount => _store.payAccount;
+
+  Future<void> setPayAccount(PayAccount a) async {
+    await _store.setPayAccount(a);
+    notifyListeners();
+  }
+
   String? get seenUpdate => _store.seenUpdate;
   Future<void> setSeenUpdate(String version) => _store.setSeenUpdate(version);
 

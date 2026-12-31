@@ -45,6 +45,7 @@ lib/
     settings_store.dart  Settings persisted in shared_preferences
   domain/
     analytics.dart     Pure functions: periods, totals, comparisons, budgets, udhaar, filtering
+    udhaar_message.dart  Texts that ask for a payment or an account number
     merge.dart         Combines two phones' data (pure, order-independent)
   services/
     reminders.dart     Scheduled local notifications

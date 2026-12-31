@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lifesync/data/models.dart';
 import 'package:lifesync/domain/analytics.dart';
 import 'package:lifesync/domain/merge.dart';
+import 'package:lifesync/services/data_transfer.dart';
 import 'package:lifesync/state/app_state.dart';
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
@@ -54,6 +55,16 @@ void main() {
     }
     final raw = await databaseFactory.openDatabase(p.join(dir.path, 'lifesync.db'));
     expect((await raw.query('expenses', where: 'occurred_local IS NULL')), isEmpty);
+  });
+
+  test('my account details are kept, and stay out of the synced copy and backups', () async {
+    final app = await AppState.load();
+    await app.setPayAccount(const PayAccount(name: 'Saad', bank: 'Meezan', number: 'PK00987654'));
+    expect((await AppState.load()).payAccount.number, 'PK00987654');
+    expect(canonicalJson(await app.snapshot(), 'PKR'), isNot(contains('PK00987654')));
+    expect(backupJson(app.expenses, app.categories, app.settings.currency, debts: app.debts), isNot(contains('PK00987654')));
+    await app.setPayAccount(const PayAccount());
+    expect((await AppState.load()).payAccount.usable, isFalse);
   });
 
   test('saving into a deleted category files the expense under Other', () async {

@@ -2,6 +2,13 @@
 
 Version numbers go major.minor.patch.
 
+## Unreleased
+
+### Added
+
+- Udhaar messages: one tap writes an English message with the amount, dates and notes you entered, in a short, polite or formal style. If you owe, it asks for their account number; if they owe you, it asks for the money and can include your own account details. Open it in WhatsApp or email, or copy it.
+- *My account details* in Settings, kept on the phone only.
+
 ## 1.2.0 (31 December 2026)
 
 ### Added

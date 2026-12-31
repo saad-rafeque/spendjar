@@ -51,6 +51,22 @@ class Native {
     if (_on) await _ch.invokeMethod('openUrl', url);
   }
 
+  /// Opens WhatsApp's list of chats with [text] ready to send. False when
+  /// WhatsApp isn't there.
+  static Future<bool> openWhatsApp(String text) async => _on && (await _ch.invokeMethod<bool>('openWhatsApp', text) ?? false);
+
+  /// Opens the email app with a new message. False when there is none.
+  static Future<bool> openEmail({required String subject, required String text}) async {
+    if (!_on) return false;
+    try {
+      // Not Uri(queryParameters:), which writes spaces as plus signs.
+      await _ch.invokeMethod('openEmail', 'mailto:?subject=${Uri.encodeComponent(subject)}&body=${Uri.encodeComponent(text)}');
+      return true;
+    } on PlatformException {
+      return false;
+    }
+  }
+
   /// Whether the phone has a PIN, pattern, password or fingerprint to ask for.
   static Future<bool> canLock() async => _on && (await _ch.invokeMethod<bool>('canLock') ?? false);
 
