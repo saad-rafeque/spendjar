@@ -46,7 +46,7 @@ Daily trends, categories, weekdays, month against month, and a calendar of every
 
 ## 🎨 Your colours
 
-<p align="center"><img src="docs/images/themes.webp" alt="Ocean, Violet, Forest, Sunset and Rose themes"></p>
+<p align="center"><img src="docs/images/themes.webp" alt="Glass in light and dark, and the Violet, Forest and Sunset themes"></p>
 
 Black, white and green by default, plus a see-through glass theme and seven Material themes, all in light and dark. On Android 12 and later it can also follow your wallpaper.
 
