@@ -292,8 +292,23 @@ void main() {
     ]);
     expect(debtTotals(app2.debts), (owedToMe: 300, iOwe: 900));
     expect(app2.expenses, isEmpty); // never counted as spending
-    await app2.deleteDebt('2');
+    await app2.deleteDebts([app2.debts.firstWhere((d) => d.id == '2')]);
     expect(debtTotals(app2.debts).owedToMe, 500);
+  });
+
+  test('udhaar: a person is deleted whole, and undo brings everything back', () async {
+    final app = await AppState.load(), day = DateTime(2026);
+    Debt debt(String id, String who) => Debt(id: id, person: who, amount: 5, gave: true, date: day, createdAt: day, updatedAt: day);
+    await app.saveDebts([debt('1', 'Ali'), debt('2', 'ali '), debt('3', 'Sara')]);
+    final ali = personBalances(app.debts).firstWhere((p) => personKey(p.name) == 'ali').entries;
+    await app.deleteDebts(ali);
+    expect([for (final d in app.debts) d.id], ['3']);
+    // Remembered, so Drive sync can't bring them back from another phone.
+    expect((await app.snapshot()).deleted.keys, containsAll(['debts:1', 'debts:2']));
+    await app.saveDebts(ali);
+    expect({for (final d in app.debts) d.id}, {'1', '2', '3'});
+    final s = await app.snapshot();
+    expect(merge(s, s).debts.length, 3);
   });
 
   test('udhaar entries are restored from a backup unless the one here is newer', () async {

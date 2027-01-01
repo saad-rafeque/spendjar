@@ -2,6 +2,12 @@
 
 Version numbers go major.minor.patch.
 
+## Unreleased
+
+### Added
+
+- Udhaar: a delete button on every entry, and one at the top of a person's page that deletes that person with all their entries. Both can be undone.
+
 ## 1.3.0 (31 December 2026)
 
 ### Added

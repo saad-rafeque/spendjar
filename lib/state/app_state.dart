@@ -165,8 +165,15 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> deleteDebt(String id) async {
-    await _repo.deleteDebt(id);
+  /// Puts back what [deleteDebts] removed.
+  Future<void> saveDebts(List<Debt> list) async {
+    await _repo.saveDebts(list);
+    debts = await _repo.debts();
+    notifyListeners();
+  }
+
+  Future<void> deleteDebts(List<Debt> list) async {
+    await _repo.deleteDebts([for (final d in list) d.id]);
     debts = await _repo.debts();
     notifyListeners();
   }
