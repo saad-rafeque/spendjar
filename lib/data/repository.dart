@@ -237,7 +237,18 @@ class Repository {
 
   Future<void> saveDebt(Debt d) => _db.transaction((tx) => _save(tx, 'debts', d.toMap()));
 
-  Future<void> deleteDebt(String id) => _delete('debts', id);
+  /// All or nothing, so a person is never left half deleted or half restored.
+  Future<void> saveDebts(List<Debt> debts) => _db.transaction((tx) async {
+        for (final d in debts) {
+          await _save(tx, 'debts', d.toMap());
+        }
+      });
+
+  Future<void> deleteDebts(List<String> ids) => _db.transaction((tx) async {
+        for (final id in ids) {
+          await _deleteIn(tx, 'debts', id);
+        }
+      });
 
   Future<Snapshot> snapshot() => _db.transaction(_read);
 

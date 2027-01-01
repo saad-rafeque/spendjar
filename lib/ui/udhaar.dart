@@ -27,6 +27,19 @@ Color _balanceColor(BuildContext context, int balance) => balance == 0
     ? context.palette.down
     : context.palette.up;
 
+Future<void> _deleteEntries(AppState app, ScaffoldMessengerState messenger, List<Debt> entries, String done) async {
+  await app.deleteDebts(entries);
+  // Or Undo would belong to an earlier delete while its message is still up.
+  messenger.clearSnackBars();
+  messenger.showSnackBar(
+    SnackBar(
+      content: Text(done),
+      persist: false,
+      action: SnackBarAction(label: 'Undo', onPressed: () => app.saveDebts(entries)),
+    ),
+  );
+}
+
 /// Udhaar at a glance on Home. Always there, so the feature can be found.
 class HomeUdhaar extends StatelessWidget {
   const HomeUdhaar({super.key});
@@ -222,6 +235,37 @@ class PersonScreen extends StatelessWidget {
     );
   }
 
+  Future<void> _delete(BuildContext context, PersonBalance p) async {
+    final app = AppScope.read(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final n = p.entries.length;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Delete ${p.name}?'),
+        content: Text(
+          '${n == 1 ? 'The only entry' : 'All $n entries'} with ${p.name} will be deleted.'
+          '${p.balance == 0 ? '' : ' ${p.balance > 0 ? '${p.name} still owes you' : 'You still owe ${p.name}'} ${fmt.money(p.balance)}.'}',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            style: TextButton.styleFrom(foregroundColor: ctx.palette.text),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: TextButton.styleFrom(foregroundColor: ctx.palette.danger),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !context.mounted) return;
+    Navigator.pop(context);
+    await _deleteEntries(app, messenger, p.entries, 'Deleted ${p.name}');
+  }
+
   @override
   Widget build(BuildContext context) {
     final app = AppScope.of(context);
@@ -236,10 +280,21 @@ class PersonScreen extends StatelessWidget {
         ),
       );
     }
+    // With very large text the amount goes under the words, or neither fits.
+    final largeText = MediaQuery.textScalerOf(context).scale(10) >= 16;
     return Backdrop(
       child: Scaffold(
         backgroundColor: Colors.transparent,
-        appBar: AppBar(title: Text(p.name)),
+        appBar: AppBar(
+          title: Text(p.name),
+          actions: [
+            IconButton(
+              tooltip: 'Delete ${p.name}',
+              icon: Icon(LucideIcons.trash2, size: 20, color: context.palette.danger),
+              onPressed: () => _delete(context, p),
+            ),
+          ],
+        ),
         body: ListView(
           padding: const EdgeInsets.only(bottom: 24),
           children: [
@@ -274,7 +329,8 @@ class PersonScreen extends StatelessWidget {
               InkWell(
                 onTap: () => showDebtEditor(context, entry: d),
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: gutter, vertical: 12),
+                  // The delete button brings its own space.
+                  padding: const EdgeInsets.fromLTRB(gutter, 6, gutter - 12, 6),
                   child: Row(
                     children: [
                       Icon(d.gave ? LucideIcons.arrowUpRight : LucideIcons.arrowDownLeft, size: 20, color: context.palette.textMuted),
@@ -285,13 +341,21 @@ class PersonScreen extends StatelessWidget {
                           children: [
                             Text(d.gave ? 'You gave' : 'You got', style: context.text.bodyLarge),
                             Text([fmt.relativeDay(d.date), ?d.notes].join(' · '), style: context.text.bodySmall),
+                            if (largeText) FitText(fmt.money(d.amount), style: context.text.bodyLarge),
                           ],
                         ),
                       ),
-                      const SizedBox(width: 12),
-                      ConstrainedBox(
-                        constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.42),
-                        child: FitText(fmt.money(d.amount), alignment: Alignment.centerRight, style: context.text.bodyLarge),
+                      if (!largeText) ...[
+                        const SizedBox(width: 12),
+                        ConstrainedBox(
+                          constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.42),
+                          child: FitText(fmt.money(d.amount), alignment: Alignment.centerRight, style: context.text.bodyLarge),
+                        ),
+                      ],
+                      IconButton(
+                        tooltip: 'Delete entry',
+                        icon: Icon(LucideIcons.trash2, size: 18, color: context.palette.textMuted),
+                        onPressed: () => _deleteEntries(app, ScaffoldMessenger.of(context), [d], 'Entry deleted'),
                       ),
                     ],
                   ),
@@ -398,14 +462,7 @@ class _DebtEditorState extends State<_DebtEditor> {
     final messenger = ScaffoldMessenger.of(context);
     final entry = widget.entry!;
     Navigator.pop(context);
-    await app.deleteDebt(entry.id);
-    messenger.showSnackBar(
-      SnackBar(
-        content: const Text('Entry deleted'),
-        persist: false,
-        action: SnackBarAction(label: 'Undo', onPressed: () => app.saveDebt(entry)),
-      ),
-    );
+    await _deleteEntries(app, messenger, [entry], 'Entry deleted');
   }
 
   Future<void> _pickDate() async {
